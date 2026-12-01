@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.0+sha-a6b5736
+ * @license Angular v22.3.0+sha-a7f6219
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -1259,7 +1259,7 @@ class DefaultKeyValueDiffer {
     let insertBefore = this._mapHead;
     this._appendAfter = null;
     this._forEach(map, (value, key) => {
-      if (insertBefore && insertBefore.key === key) {
+      if (insertBefore && Object.is(insertBefore.key, key)) {
         this._maybeAddToChanges(insertBefore, value);
         this._appendAfter = insertBefore;
         insertBefore = insertBefore._next;
