@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.0+sha-9f81786
+ * @license Angular v22.4.0-next.0+sha-dabd314
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -249,9 +249,9 @@ class ResourceImpl extends BaseWritableResource {
     }) ?? {
       isActive: false
     };
-    this.transferState = injector.get(TransferState, undefined, {
+    this.transferState = typeof ngServerMode !== 'undefined' && ngServerMode ? injector.get(TransferState, undefined, {
       optional: true
-    }) ?? undefined;
+    }) ?? undefined : cacheState.getTransferState?.(injector);
     const paramsSignal = isSignal(request) ? request : computed(() => {
       try {
         setInParamsFunction(true);
@@ -328,7 +328,7 @@ class ResourceImpl extends BaseWritableResource {
         return {
           extRequest,
           status,
-          previousStatus: previous ? projectStatusOfState(previous.value) : 'idle',
+          previousStatus: previous ? untracked(() => projectStatusOfState(previous.value)) : 'idle',
           stream
         };
       },
