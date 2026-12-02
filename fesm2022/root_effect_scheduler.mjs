@@ -1,5 +1,5 @@
 /**
- * @license Angular v20.3.35+sha-1611338
+ * @license Angular v20.3.36+sha-082a73e
  * (c) 2010-2025 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -31,7 +31,7 @@ class Version {
 /**
  * @publicApi
  */
-const VERSION = /* @__PURE__ */ new Version('20.3.35+sha-1611338');
+const VERSION = /* @__PURE__ */ new Version('20.3.36+sha-082a73e');
 
 /**
  * Base URL for the error details page.
