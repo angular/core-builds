@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.2+sha-0320b23
+ * @license Angular v22.3.2+sha-0a0b132
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -4180,11 +4180,16 @@ declare function withI18nSupport(): Provider[];
 declare function withIncrementalHydration(): Provider[];
 
 /**
+ * State of the transfer cache.
+ */
+interface CacheState {
+    isActive: boolean;
+    getTransferState?: (injector: Injector) => TransferState | undefined;
+}
+/**
  * Token used to the determine if the transfer cache should be used, for example for resources.
  */
-declare const CACHE_ACTIVE: InjectionToken<{
-    isActive: boolean;
-}>;
+declare const CACHE_ACTIVE: InjectionToken<CacheState>;
 
 /**
  * Cheap, production-safe description of a DOM node for error messages: its `nodeName`, plus a
