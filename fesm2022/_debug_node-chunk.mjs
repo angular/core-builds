@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.0+sha-37fba39
+ * @license Angular v22.4.0-next.0+sha-88ed4f4
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9604,7 +9604,7 @@ class ComponentFactory {
   }
 }
 function createRootTView(rootSelectorOrNode, componentDef, componentBindings, directives, allowNonStandaloneDirectives) {
-  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.0+sha-37fba39'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
+  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.0+sha-88ed4f4'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
   let creationBindings = null;
   let updateBindings = null;
   let varsToAllocate = 0;
@@ -9853,14 +9853,12 @@ class R3ViewContainerRef extends ViewContainerRef {
     return componentRef;
   }
   _getHostElementNamespace() {
-    if (this._hostTNode.type & 2) {
-      const parentTNode = this._hostTNode.parent ?? this._hostLView[T_HOST];
-      if (parentTNode !== null && parentTNode.type & 2 && typeof parentTNode.value === 'string' && parentTNode.value.toLowerCase() === 'foreignobject') {
-        return null;
-      }
-      return parentTNode?.namespace ?? null;
+    const parentRNode = getContainerRenderParent(this._lContainer);
+    if (!parentRNode || parentRNode.namespaceURI == null) {
+      return null;
     }
-    return this._hostTNode.namespace;
+    const namespace = NAMESPACE_URIS[parentRNode.namespaceURI] ?? null;
+    return namespace === SVG_NAMESPACE && parentRNode.tagName?.toLowerCase() === 'foreignobject' ? null : namespace;
   }
   insert(viewRef, index) {
     return this.insertImpl(viewRef, index, true);
@@ -9950,6 +9948,22 @@ function insertAnchorNode(hostLView, hostTNode) {
   const parentOfHostNative = renderer.parentNode(hostNative);
   nativeInsertBefore(renderer, parentOfHostNative, commentNode, renderer.nextSibling(hostNative), false);
   return commentNode;
+}
+function getContainerRenderParent(lContainer) {
+  const lView = lContainer[PARENT];
+  const parentRNode = lView[RENDERER].parentNode(lContainer[NATIVE]);
+  if (parentRNode) {
+    return parentRNode;
+  }
+  let parentTNode = lContainer[T_HOST].parent;
+  while (parentTNode !== null && !(parentTNode.type & 2)) {
+    parentTNode = parentTNode.parent;
+  }
+  if (parentTNode !== null) {
+    return getNativeByTNode(parentTNode, lView);
+  }
+  const declarationLContainer = lView[DECLARATION_LCONTAINER];
+  return declarationLContainer === null ? null : getContainerRenderParent(declarationLContainer);
 }
 let _locateOrCreateAnchorNode = createAnchorNode;
 let _populateDehydratedViewsInLContainer = () => false;
@@ -12973,7 +12987,7 @@ function getDeepLinkProperties(instance) {
 const eventsStack = [];
 function getBaseDocUrl() {
   const full = VERSION.full;
-  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.0+sha-37fba39';
+  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.0+sha-88ed4f4';
   const prefix = isPreRelease ? 'next' : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 }
