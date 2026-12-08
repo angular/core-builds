@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.0+sha-f95b050
+ * @license Angular v22.4.0-next.0+sha-0af5e2a
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9604,7 +9604,7 @@ class ComponentFactory {
   }
 }
 function createRootTView(rootSelectorOrNode, componentDef, componentBindings, directives, allowNonStandaloneDirectives) {
-  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.0+sha-f95b050'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
+  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.0+sha-0af5e2a'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
   let creationBindings = null;
   let updateBindings = null;
   let varsToAllocate = 0;
@@ -12987,7 +12987,7 @@ function getDeepLinkProperties(instance) {
 const eventsStack = [];
 function getBaseDocUrl() {
   const full = VERSION.full;
-  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.0+sha-f95b050';
+  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.0+sha-0af5e2a';
   const prefix = isPreRelease ? 'next' : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 }
@@ -13705,6 +13705,8 @@ class ApplicationRef {
       this._destroyed = true;
       this._views = [];
       this._destroyListeners = [];
+      this.tracingSnapshot?.dispose();
+      this.tracingSnapshot = null;
     }
   }
   onDestroy(callback) {
@@ -19800,7 +19802,9 @@ class ChangeDetectionSchedulerImpl {
           this.appRef.dirtyFlags |= 8;
         }
     }
-    this.appRef.tracingSnapshot = this.tracing?.snapshot(this.appRef.tracingSnapshot) ?? null;
+    if (this.appRef.dirtyFlags !== 0 && !this.appRef.destroyed) {
+      this.appRef.tracingSnapshot = this.tracing?.snapshot(this.appRef.tracingSnapshot) ?? null;
+    }
     if (!this.shouldScheduleTick()) {
       return;
     }
@@ -19847,6 +19851,8 @@ class ChangeDetectionSchedulerImpl {
       return;
     }
     if (this.appRef.dirtyFlags === 0) {
+      this.appRef.tracingSnapshot?.dispose();
+      this.appRef.tracingSnapshot = null;
       this.cleanup();
       return;
     }
