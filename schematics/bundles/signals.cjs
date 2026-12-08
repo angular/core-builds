@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.0+sha-61b3cff
+ * @license Angular v22.4.0-next.0+sha-b44cba0
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -19,7 +19,7 @@ require('@angular-devkit/core');
 require('node:path/posix');
 require('./project_tsconfig_paths-DaUdSee4.cjs');
 require('./apply_import_manager-utVE7ZGF.cjs');
-require('./migrate_ts_type_references-BNAUjJht.cjs');
+require('./migrate_ts_type_references-BT8AsupY.cjs');
 require('assert');
 require('./index-CYO6gI1M.cjs');
 require('@angular/compiler');

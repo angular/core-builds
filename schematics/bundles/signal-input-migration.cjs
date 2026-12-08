@@ -1,12 +1,12 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.0+sha-61b3cff
+ * @license Angular v22.4.0-next.0+sha-b44cba0
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 'use strict';
 
-var migrate_ts_type_references = require('./migrate_ts_type_references-BNAUjJht.cjs');
+var migrate_ts_type_references = require('./migrate_ts_type_references-BT8AsupY.cjs');
 var ts = require('typescript');
 require('@angular/compiler-cli');
 var migrations = require('@angular/compiler-cli/private/migrations');

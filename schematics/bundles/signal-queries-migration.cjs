@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.0+sha-61b3cff
+ * @license Angular v22.4.0-next.0+sha-b44cba0
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -12,7 +12,7 @@ require('@angular/compiler-cli');
 require('node:path');
 var project_paths = require('./project_paths-CEexbl9C.cjs');
 var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
-var migrate_ts_type_references = require('./migrate_ts_type_references-BNAUjJht.cjs');
+var migrate_ts_type_references = require('./migrate_ts_type_references-BT8AsupY.cjs');
 var assert = require('assert');
 var index = require('./index-CYO6gI1M.cjs');
 var compiler = require('@angular/compiler');
