@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.2+sha-cdc7c43
+ * @license Angular v22.3.2+sha-6413efd
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9604,7 +9604,7 @@ class ComponentFactory {
   }
 }
 function createRootTView(rootSelectorOrNode, componentDef, componentBindings, directives, allowNonStandaloneDirectives) {
-  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.3.2+sha-cdc7c43'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
+  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.3.2+sha-6413efd'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
   let creationBindings = null;
   let updateBindings = null;
   let varsToAllocate = 0;
@@ -12987,7 +12987,7 @@ function getDeepLinkProperties(instance) {
 const eventsStack = [];
 function getBaseDocUrl() {
   const full = VERSION.full;
-  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.3.2+sha-cdc7c43';
+  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.3.2+sha-6413efd';
   const prefix = isPreRelease ? 'next' : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 }
@@ -13704,6 +13704,8 @@ class ApplicationRef {
       this._destroyed = true;
       this._views = [];
       this._destroyListeners = [];
+      this.tracingSnapshot?.dispose();
+      this.tracingSnapshot = null;
     }
   }
   onDestroy(callback) {
@@ -19799,7 +19801,9 @@ class ChangeDetectionSchedulerImpl {
           this.appRef.dirtyFlags |= 8;
         }
     }
-    this.appRef.tracingSnapshot = this.tracing?.snapshot(this.appRef.tracingSnapshot) ?? null;
+    if (this.appRef.dirtyFlags !== 0 && !this.appRef.destroyed) {
+      this.appRef.tracingSnapshot = this.tracing?.snapshot(this.appRef.tracingSnapshot) ?? null;
+    }
     if (!this.shouldScheduleTick()) {
       return;
     }
@@ -19846,6 +19850,8 @@ class ChangeDetectionSchedulerImpl {
       return;
     }
     if (this.appRef.dirtyFlags === 0) {
+      this.appRef.tracingSnapshot?.dispose();
+      this.appRef.tracingSnapshot = null;
       this.cleanup();
       return;
     }
