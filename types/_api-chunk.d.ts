@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.2+sha-5c6f6a7
+ * @license Angular v22.3.2+sha-81c62cd
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -214,6 +214,8 @@ interface WritableResource<T> extends Resource<T> {
      * made.
      *
      * @returns true if a reload was initiated, false if a reload was unnecessary or unsupported
+     * (for example, while already loading, when `params` produces `undefined`, or when `params`
+     * fails with an error such as a dependency error)
      */
     reload(): boolean;
 }

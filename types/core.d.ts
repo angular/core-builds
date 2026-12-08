@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.2+sha-5c6f6a7
+ * @license Angular v22.3.2+sha-81c62cd
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -7450,12 +7450,21 @@ declare function resource<T, R>(options: ResourceOptions<T, R> & {
  * @see [Async reactivity with resources](guide/signals/resource)
  */
 declare function resource<T, R>(options: ResourceOptions<T, R>): ResourceRef<T | undefined>;
-type ResourceInternalStatus = 'idle' | 'loading' | 'resolved' | 'local';
 type WrappedRequest = {
-    request?: unknown;
+    request: unknown;
     reload: number;
-    status?: ResourceInternalStatus;
-    error?: Error;
+    status?: undefined;
+    error?: undefined;
+} | {
+    status: 'idle' | 'loading';
+    reload: 0;
+    request?: undefined;
+    error?: undefined;
+} | {
+    error: Error;
+    reload: 0;
+    request?: undefined;
+    status?: undefined;
 };
 /**
  * Base class which implements `.value` as a `WritableSignal` by delegating `.set` and `.update`.

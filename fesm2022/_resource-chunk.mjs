@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.2+sha-5c6f6a7
+ * @license Angular v22.3.2+sha-81c62cd
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -291,11 +291,11 @@ class ResourceImpl extends BaseWritableResource {
     this.state = linkedSignal({
       source: this.extRequest,
       computation: (extRequest, previous) => {
-        let {
+        const {
           request,
-          status,
           error
         } = extRequest;
+        let status = extRequest.status;
         let stream;
         if (error) {
           status = 'resolved';
@@ -320,7 +320,7 @@ class ResourceImpl extends BaseWritableResource {
             status = request === undefined ? 'idle' : stream ? 'resolved' : 'loading';
           } else {
             status = request === undefined ? 'idle' : 'loading';
-            if (previous.value.extRequest.request === request) {
+            if (request !== undefined && previous.value.extRequest.request === request) {
               stream = previous.value.stream;
             }
           }
@@ -371,18 +371,16 @@ class ResourceImpl extends BaseWritableResource {
   }
   reload() {
     const {
-      status
+      status,
+      extRequest
     } = untracked(this.state);
-    if (status === 'idle' || status === 'loading') {
+    if (status === 'idle' || status === 'loading' || extRequest.request === undefined) {
       return false;
     }
-    this.extRequest.update(({
-      request,
-      reload
-    }) => ({
-      request,
-      reload: reload + 1
-    }));
+    this.extRequest.set({
+      request: extRequest.request,
+      reload: extRequest.reload + 1
+    });
     return true;
   }
   destroy() {
