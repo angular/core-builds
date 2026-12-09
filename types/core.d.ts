@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.2+sha-6413efd
+ * @license Angular v22.3.2+sha-1f8f5e8
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -7490,7 +7490,6 @@ declare abstract class BaseWritableResource<T> implements WritableResource<T> {
  */
 declare class ResourceImpl<T, R> extends BaseWritableResource<T> implements ResourceRef<T> {
     private readonly loaderFn;
-    private readonly equal;
     private readonly debugName;
     private transferCacheKey;
     private readonly isStreaming;
@@ -7512,7 +7511,8 @@ declare class ResourceImpl<T, R> extends BaseWritableResource<T> implements Reso
     readonly status: Signal<ResourceStatus>;
     readonly error: Signal<Error | undefined>;
     private readonly transferState;
-    constructor(request: (ctx: ResourceParamsContext) => R, loaderFn: ResourceStreamingLoader<T, R>, defaultValue: T, equal: ValueEqualityFn<T> | undefined, debugName: string | undefined, injector: Injector, transferCacheKey: StateKey<T> | undefined, getInitialStream?: (request: R) => Signal<ResourceStreamItem<T>> | undefined, isStreaming?: boolean);
+    private readonly equal;
+    constructor(request: (ctx: ResourceParamsContext) => R, loaderFn: ResourceStreamingLoader<T, R>, defaultValue: T, equal: ValueEqualityFn<Exclude<T, undefined>> | undefined, debugName: string | undefined, injector: Injector, transferCacheKey: StateKey<T> | undefined, getInitialStream?: (request: R) => Signal<ResourceStreamItem<T>> | undefined, isStreaming?: boolean);
     /**
      * Called either directly via `WritableResource.set` or via `.value.set()`.
      */
