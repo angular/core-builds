@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.0+sha-2d733bf
+ * @license Angular v22.4.0-next.0+sha-8438be1
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -156,7 +156,7 @@ function resource(options) {
   const oldNameForParams = options.request;
   const params = options.params ?? oldNameForParams ?? (() => null);
   const isStreaming = isStreamingResourceOptions(options);
-  return new ResourceImpl(params, isStreaming ? options.stream : createLoader(options), options.defaultValue, options.equal ? wrapEqualityFn(options.equal) : undefined, options.debugName, options.injector ?? inject(Injector), options.id, undefined, isStreaming);
+  return new ResourceImpl(params, isStreaming ? options.stream : createLoader(options), options.defaultValue, options.equal, options.debugName, options.injector ?? inject(Injector), options.id, undefined, isStreaming);
 }
 class BaseWritableResource {
   value;
@@ -204,7 +204,6 @@ class BaseWritableResource {
 }
 class ResourceImpl extends BaseWritableResource {
   loaderFn;
-  equal;
   debugName;
   transferCacheKey;
   isStreaming;
@@ -219,10 +218,12 @@ class ResourceImpl extends BaseWritableResource {
   status;
   error;
   transferState;
+  equal;
   constructor(request, loaderFn, defaultValue, equal, debugName, injector, transferCacheKey, getInitialStream, isStreaming = false) {
     if (isInParamsFunction()) {
       throw invalidResourceCreationInParams();
     }
+    const wrappedEqual = equal ? (a, b) => a === undefined || b === undefined ? a === b : equal(a, b) : undefined;
     super(computed(() => {
       const streamValue = this.state().stream?.();
       if (!streamValue) {
@@ -236,14 +237,14 @@ class ResourceImpl extends BaseWritableResource {
       }
       return streamValue.value;
     }, {
-      equal,
+      equal: wrappedEqual,
       ...(ngDevMode ? createDebugNameObject(debugName, 'value') : undefined)
     }), debugName);
     this.loaderFn = loaderFn;
-    this.equal = equal;
     this.debugName = debugName;
     this.transferCacheKey = transferCacheKey;
     this.isStreaming = isStreaming;
+    this.equal = wrappedEqual;
     const cacheState = injector.get(CACHE_ACTIVE, undefined, {
       optional: true
     }) ?? {
@@ -491,9 +492,6 @@ function saveToTransferState(result, transferCacheKey, transferState) {
   if (transferCacheKey && transferState && result && isResolved(result)) {
     transferState.set(transferCacheKey, result.value);
   }
-}
-function wrapEqualityFn(equal) {
-  return (a, b) => a === undefined || b === undefined ? a === b : equal(a, b);
 }
 function createLoader(options) {
   return async params => {
