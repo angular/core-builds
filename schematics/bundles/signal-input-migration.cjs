@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.1+sha-34723b5
+ * @license Angular v22.4.0-next.1+sha-7364b42
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -473,8 +473,8 @@ function prepareAndCheckForConversion(node, metadata, checker, options) {
     let initialValue = node.initializer;
     let isUndefinedInitialValue = node.initializer === undefined ||
         (ts.isIdentifier(node.initializer) && node.initializer.text === 'undefined');
-    const strictNullChecksEnabled = options.strict === true || options.strictNullChecks === true;
-    const strictPropertyInitialization = options.strict === true || options.strictPropertyInitialization === true;
+    const strictNullChecksEnabled = options.strictNullChecks ?? options.strict !== false;
+    const strictPropertyInitialization = options.strictPropertyInitialization ?? options.strict !== false;
     // Shorthand should never be used, as would expand the type of `T` to be `T|undefined`.
     // This wouldn't matter with strict null checks disabled, but it can break if this is
     // a library that is later consumed with strict null checks enabled.
