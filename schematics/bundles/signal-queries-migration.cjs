@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.3+sha-8368450
+ * @license Angular v22.3.3+sha-d5d0bc9
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -165,8 +165,8 @@ function computeReplacementsToMigrateQuery(node, metadata, importManager, info, 
     if (optionProperties.length > 0) {
         args.push(ts.factory.createObjectLiteralExpression(optionProperties));
     }
-    const strictNullChecksEnabled = options.strict === true || options.strictNullChecks === true;
-    const strictPropertyInitialization = options.strict === true || options.strictPropertyInitialization === true;
+    const strictNullChecksEnabled = options.strictNullChecks ?? options.strict !== false;
+    const strictPropertyInitialization = options.strictPropertyInitialization ?? options.strict !== false;
     let isRequired = node.exclamationToken !== undefined;
     // If we come across an application with strict null checks enabled, but strict
     // property initialization is disabled, there are two options:
