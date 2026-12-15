@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.1+sha-a448184
+ * @license Angular v22.4.0-next.1+sha-cbcb853
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -140,6 +140,7 @@ function toSignal(source, options) {
     }
   });
   if (options?.requireSync && state().kind === 0) {
+    sub.unsubscribe();
     throw new RuntimeError(601, (typeof ngDevMode === 'undefined' || ngDevMode) && '`toSignal()` called with `requireSync` but `Observable` did not emit synchronously.');
   }
   destroyUnregisterFn = cleanupRef?.onDestroy(sub.unsubscribe.bind(sub));
