@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.3+sha-34c029b
+ * @license Angular v22.3.3+sha-b2419c3
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -154,8 +154,9 @@ interface TracingService<T extends TracingSnapshot> {
      * Trace the creation of a component instance.
      * @param className Name of the component. May be null if the class is anonymous.
      * @param fn Function that creates the component instance.
+     * @param componentType Reference to the component class that's being created.
      */
-    componentCreate?<T>(className: string | null, fn: () => T): T;
+    componentCreate?<T>(className: string | null, fn: () => T, componentType: Type<unknown> | AbstractType<unknown>): T;
 }
 
 declare const enum NotificationSource {
