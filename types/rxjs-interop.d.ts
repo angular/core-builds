@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.3+sha-25c1d75
+ * @license Angular v22.3.3+sha-fcf554c
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -113,9 +113,11 @@ interface ToSignalOptions<T> {
      * Whether to require that the observable emits synchronously when `toSignal` subscribes.
      *
      * If this is `true`, `toSignal` will assert that the observable produces a value immediately upon
-     * subscription. Setting this option removes the need to either deal with `undefined` in the
-     * signal type or provide an `initialValue`, at the cost of a runtime error if this requirement is
-     * not met.
+     * subscription. If the check fails, `toSignal` unsubscribes before throwing a runtime error,
+     * even when `manualCleanup` is enabled.
+     *
+     * Setting this option removes the need to handle `undefined` in the signal type or provide an
+     * `initialValue`.
      */
     requireSync?: boolean;
     /**
