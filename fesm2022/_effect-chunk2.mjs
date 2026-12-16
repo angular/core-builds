@@ -1,5 +1,5 @@
 /**
- * @license Angular v21.2.27+sha-464a7c9
+ * @license Angular v21.2.27+sha-e399604
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -23,7 +23,7 @@ class Version {
     this.patch = parts.slice(2).join('.');
   }
 }
-const VERSION = /* @__PURE__ */new Version('21.2.27+sha-464a7c9');
+const VERSION = /* @__PURE__ */new Version('21.2.27+sha-e399604');
 
 const DOC_PAGE_BASE_URL = (() => {
   const full = VERSION.full;
