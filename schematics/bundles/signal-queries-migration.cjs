@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.1+sha-0589cf7
+ * @license Angular v22.4.0-next.1+sha-d311609
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -794,8 +794,11 @@ class SignalQueriesMigration extends project_paths.TsurgeComplexMigration {
             }
         };
         this.config.reportProgressFn?.(20, 'Scanning for queries..');
-        groupedAstVisitor.register(findQueryDefinitionsVisitor);
-        groupedAstVisitor.execute();
+        // Search all program files: another unit may own the file that declares a query, but this
+        // unit's files can still use the class in incompatible ways (e.g. `new` in a spec).
+        const queryDefinitionsAstVisitor = new migrate_ts_type_references.GroupedTsAstVisitor(info.fullProgramSourceFiles.filter((sf) => !sf.isDeclarationFile && !migrations.isShim(sf)));
+        queryDefinitionsAstVisitor.register(findQueryDefinitionsVisitor);
+        queryDefinitionsAstVisitor.execute();
         const allFieldsOrKnownQueries = {
             // Note: We don't support cross-target migration of `Partial<T>` usages.
             // This is an acceptable limitation for performance reasons.
@@ -936,13 +939,17 @@ class SignalQueriesMigration extends project_paths.TsurgeComplexMigration {
         const knownQueries = new KnownQueries(info, this.config, globalMetadata);
         const referenceResult = { references: [] };
         const sourceQueries = [];
+        const unitSourceFiles = new Set(sourceFiles);
         // Detect all queries in this unit.
         const queryWholeProgramVisitor = (node) => {
             // Detect all SOURCE queries and migrate them, if possible.
             const extractedQuery = extractSourceQueryDefinition(node, reflector, evaluator, info);
             if (extractedQuery !== null) {
                 knownQueries.registerQueryField(extractedQuery.node, extractedQuery.id);
-                sourceQueries.push(extractedQuery);
+                // Files shared between tsconfigs are only migrated by the unit that owns them.
+                if (unitSourceFiles.has(extractedQuery.node.getSourceFile())) {
+                    sourceQueries.push(extractedQuery);
+                }
                 return;
             }
             // Detect OTHER queries, inside `.d.ts`. Needed for reference resolution below.
