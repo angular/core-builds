@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.1+sha-0082419
+ * @license Angular v22.4.0-next.1+sha-e402964
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -4015,14 +4015,6 @@ function ensureIcuContainerVisitorLoaded(loader) {
   }
 }
 
-const ANIMATIONS_DISABLED = new InjectionToken(typeof ngDevMode !== 'undefined' && ngDevMode ? 'AnimationsDisabled' : '', {
-  factory: () => false
-});
-const MAX_ANIMATION_TIMEOUT = new InjectionToken(typeof ngDevMode !== 'undefined' && ngDevMode ? 'MaxAnimationTimeout' : '', {
-  factory: () => MAX_ANIMATION_TIMEOUT_DEFAULT
-});
-const MAX_ANIMATION_TIMEOUT_DEFAULT = 4000;
-
 function parseCssTimeUnitsToMs(value) {
   if (!value) return 0;
   const multiplier = value.toLowerCase().indexOf('ms') > -1 ? 1 : 1000;
@@ -4136,6 +4128,14 @@ function determineLongestAnimationFromElementAnimations(el, animationsMap, anima
 }
 const allLeavingAnimations = new Set();
 
+const ANIMATIONS_DISABLED = new InjectionToken(typeof ngDevMode !== 'undefined' && ngDevMode ? 'AnimationsDisabled' : '', {
+  factory: () => false
+});
+const MAX_ANIMATION_TIMEOUT = new InjectionToken(typeof ngDevMode !== 'undefined' && ngDevMode ? 'MaxAnimationTimeout' : '', {
+  factory: () => MAX_ANIMATION_TIMEOUT_DEFAULT
+});
+const MAX_ANIMATION_TIMEOUT_DEFAULT = 4000;
+
 const DEFAULT_ANIMATIONS_DISABLED = false;
 const ANIMATION_DURATION_TOLERANCE_MS = 1;
 const areAnimationSupported = (typeof ngServerMode === 'undefined' || !ngServerMode) && typeof document !== 'undefined' && typeof document?.documentElement?.getAnimations === 'function';
@@ -4198,7 +4198,7 @@ function clearLeavingNodes(tNode, el) {
     leavingNodes.delete(tNode);
   }
 }
-function cancelLeavingNodes(tNode, newElement, newLView) {
+function cancelLeavingNodes$1(tNode, newElement, newLView) {
   const nodes = leavingNodes.get(tNode);
   if (!nodes || nodes.length === 0) return;
   const newParent = newElement.parentNode;
@@ -4243,7 +4243,7 @@ function cancelLeavingNodes(tNode, newElement, newLView) {
     leavingNodes.delete(tNode);
   }
 }
-function trackLeavingNodes(tNode, el, lView) {
+function trackLeavingNodes$1(tNode, el, lView) {
   const declarationView = getDeclarationView(lView);
   const nodes = leavingNodes.get(tNode);
   if (nodes) {
@@ -4646,6 +4646,18 @@ function runLeaveAnimationsWithCallback(lView, tNode, injector, callback) {
     nodeAnimationRuntime.runLeaveAnimationsWithCallback(lView, tNode, injector, callback);
   }
 }
+function cancelLeavingNodes(tNode, el, lView) {
+  nodeAnimationRuntime?.cancelLeavingNodes(tNode, el, lView);
+}
+function trackLeavingNodes(tNode, el, lView) {
+  nodeAnimationRuntime?.trackLeavingNodes(tNode, el, lView);
+}
+function isReusedNode(el) {
+  return nodeAnimationRuntime !== null && nodeAnimationRuntime.reusedNodes.has(el);
+}
+function clearReusedNode(el) {
+  nodeAnimationRuntime?.reusedNodes.delete(el);
+}
 function initViewDetachAnimations(view) {
   viewDetachAnimationRuntime?.initViewDetachAnimations(view);
 }
@@ -4655,7 +4667,10 @@ function clearViewDetachAnimations(view) {
 function enableAnimationRuntimeSupport() {
   nodeAnimationRuntime ??= {
     maybeQueueEnterAnimation: maybeQueueEnterAnimationImpl,
-    runLeaveAnimationsWithCallback: runLeaveAnimationsWithCallbackImpl
+    runLeaveAnimationsWithCallback: runLeaveAnimationsWithCallbackImpl,
+    cancelLeavingNodes: cancelLeavingNodes$1,
+    trackLeavingNodes: trackLeavingNodes$1,
+    reusedNodes
   };
 }
 function enableViewDetachAnimationsSupport() {
@@ -4931,23 +4946,23 @@ function applyToElementOrContainer(action, renderer, injector, parent, lNodeToHa
     } else if (action === 1 && parent !== null) {
       nativeInsertBefore(renderer, parent, rNode, beforeNode || null, true);
       cancelLeavingNodes(tNode, rNode, parentLView);
-      if (!reusedNodes.has(rNode)) {
+      if (!isReusedNode(rNode)) {
         maybeQueueEnterAnimation(parentLView, parent, tNode, injector);
       }
     } else if (action === 2) {
       if (parentLView?.[ANIMATIONS]?.leave?.has(tNode.index)) {
         trackLeavingNodes(tNode, rNode, parentLView);
       }
-      reusedNodes.delete(rNode);
+      clearReusedNode(rNode);
       runLeaveAnimationsWithCallback(parentLView, tNode, injector, nodeHasLeaveAnimations => {
-        if (reusedNodes.has(rNode)) {
-          reusedNodes.delete(rNode);
+        if (isReusedNode(rNode)) {
+          clearReusedNode(rNode);
           return;
         }
         nativeRemoveNode(renderer, rNode, isComponent, nodeHasLeaveAnimations);
       });
     } else if (action === 3) {
-      reusedNodes.delete(rNode);
+      clearReusedNode(rNode);
       runLeaveAnimationsWithCallback(parentLView, tNode, injector, () => {
         renderer.destroyNode(rNode);
       });
@@ -9604,7 +9619,7 @@ class ComponentFactory {
   }
 }
 function createRootTView(rootSelectorOrNode, componentDef, componentBindings, directives, allowNonStandaloneDirectives) {
-  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.1+sha-0082419'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
+  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.1+sha-e402964'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
   let creationBindings = null;
   let updateBindings = null;
   let varsToAllocate = 0;
@@ -12994,7 +13009,7 @@ function getDeepLinkProperties(instance) {
 const eventsStack = [];
 function getBaseDocUrl() {
   const full = VERSION.full;
-  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.1+sha-0082419';
+  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.1+sha-e402964';
   const prefix = isPreRelease ? 'next' : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 }
@@ -14860,7 +14875,7 @@ function animateLeaveClassRunner(el, tNode, lView, classList, renderer, ngZone) 
     cleanupFns.push(renderer.listen(el, 'animationend', handleOutAnimationEnd));
     cleanupFns.push(renderer.listen(el, 'transitionend', handleOutAnimationEnd));
   });
-  trackLeavingNodes(tNode, el);
+  trackLeavingNodes$1(tNode, el);
   addClasses(renderer, el, classList);
   ngZone.runOutsideAngular(() => {
     requestAnimationFrame(() => {
@@ -14921,7 +14936,7 @@ function runLeaveAnimationFunction(lView, tNode, value, ngZone, maxAnimationTime
         clearTimeout(timeoutId);
       }
     };
-    trackLeavingNodes(tNode, nativeElement);
+    trackLeavingNodes$1(tNode, nativeElement);
     ngZone.runOutsideAngular(() => {
       cleanupFns.push(renderer.listen(nativeElement, 'animationend', () => {
         leaveAnimationFunctionCleanup(lView, tNode, nativeElement, resolvers, cleanupFns);
