@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.1+sha-d311609
+ * @license Angular v22.4.0-next.1+sha-11f4c38
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9619,7 +9619,7 @@ class ComponentFactory {
   }
 }
 function createRootTView(rootSelectorOrNode, componentDef, componentBindings, directives, allowNonStandaloneDirectives) {
-  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.1+sha-d311609'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
+  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.4.0-next.1+sha-11f4c38'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
   let creationBindings = null;
   let updateBindings = null;
   let varsToAllocate = 0;
@@ -13009,7 +13009,7 @@ function getDeepLinkProperties(instance) {
 const eventsStack = [];
 function getBaseDocUrl() {
   const full = VERSION.full;
-  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.1+sha-d311609';
+  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.4.0-next.1+sha-11f4c38';
   const prefix = isPreRelease ? 'next' : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 }
