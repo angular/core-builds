@@ -1,19 +1,18 @@
 /**
- * @license Angular v22.4.0-next.2+sha-4854ad4
+ * @license Angular v22.4.0-next.2+sha-e78f945
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 
 import { SIGNAL } from './_formatter-chunk.js';
-import { Signal, WritableSignal, OutputRef, Type as Type$1, ModuleWithProviders, EnvironmentProviders, Provider, TypeProvider, ValueProvider, ClassProvider, ConstructorProvider, ExistingProvider, FactoryProvider, StaticClassProvider, ProviderToken, Injector, InjectionToken, ValueSansProvider, ExistingSansProvider, StaticClassSansProvider, ConstructorSansProvider, FactorySansProvider, ClassSansProvider, InjectOptions, InternalInjectFlags, AbstractType, StaticProvider, ValueEqualityFn, EventCallback } from './_chrome_dev_tools_performance-chunk.js';
-export { CreateSignalOptions, DestroyRef, DestroyableInjector, OutputRefSubscription, enableProfiling, isSignal, isWritableSignal, signal, InternalEnvironmentProviders as ɵInternalEnvironmentProviders, JSACTION_EVENT_CONTRACT as ɵJSACTION_EVENT_CONTRACT, Writable as ɵWritable, getComponentInstanceDeepLinkId as ɵgetComponentInstanceDeepLinkId, isEnvironmentProviders as ɵisEnvironmentProviders, ɵunwrapWritableSignal } from './_chrome_dev_tools_performance-chunk.js';
-import { InputSignalNode, TypeDecorator, ɵɵInjectableDeclaration as __InjectableDeclaration, SchemaMetadata, InputTransformFunction, DirectiveDefFeature, HostBindingsFunction, TAttributes, ContentQueriesFunction, ViewQueriesFunction, ComponentTemplate, ComponentDefFeature, ViewEncapsulation as ViewEncapsulation$1, ChangeDetectionStrategy as ChangeDetectionStrategy$1, TypeOrFactory, ComponentDef, DirectiveDef, PipeDef, EnvironmentInjector, NgModuleRef as NgModuleRef$1, NgModuleFactory as NgModuleFactory$1, InternalNgModuleRef, ɵɵFactoryDeclaration as __FactoryDeclaration, AfterRenderRef, EffectCleanupRegisterFn, ApplicationRef, ɵɵNgModuleDeclaration as __NgModuleDeclaration, ɵɵInjectorDeclaration as __InjectorDeclaration, NgZone, ElementRef, EmbeddedViewRef, ViewRef as ViewRef$1, ErrorDetails, DirectiveWithBindings, Binding, ComponentRef as ComponentRef$1, PlatformRef, DehydratedDeferBlock, DeferBlockConfig, DeferBlockDependencyInterceptor, DeferBlockState, TNode, LContainer, TView, TDeferBlockDetails, LView, RNode, Component, TrustedHTML, HostDirectiveConfig, ComponentType, NgModuleScopeInfoFromDecorator, ChangeDetectorRef, DependencyResolverFn, TDeferDetailsFlags, SanitizerFn, AnimationClassBindingFn, AnimationFunction, LocalRefExtractor, OpaqueViewState, GlobalTargetResolver, QueryList, RElement, RawScopeInfoFromDecorator, DependencyTypeList, ClassDebugInfo, CssSelectorList, CompilerOptions, PipeType, DirectiveType, Directive, NgModule, Pipe, TrustedScriptURL, TrustedScript } from './_debug_node-chunk.js';
-export { APP_BOOTSTRAP_LISTENER, AnimationCallbackEvent, BootstrapOptions, COMPILER_OPTIONS, CUSTOM_ELEMENTS_SCHEMA, Compiler, CompilerFactory, ComponentDecorator, CreateEffectOptions, DebugElement, DebugEventListener, DebugNode, DirectiveDecorator, EffectCleanupFn, EffectRef, ErrorHandler, EventEmitter, HostBinding, HostBindingDecorator, HostListener, HostListenerDecorator, InjectableType, InjectorType, Input, InputDecorator, ListenerOptions, MAX_ANIMATION_TIMEOUT, NO_ERRORS_SCHEMA, NgModuleDecorator, Output, OutputDecorator, PipeDecorator, Predicate, Renderer2, RendererFactory2, RendererStyleFlags2, RendererType2, Sanitizer, SecurityContext, asNativeElements, effect, getDebugNode, inputBinding, outputBinding, provideBrowserGlobalErrorListeners, twoWayBinding, ANIMATIONS_DISABLED as ɵANIMATIONS_DISABLED, AfterRenderManager as ɵAfterRenderManager, AnimationRendererType as ɵAnimationRendererType, AttributeMarker as ɵAttributeMarker, CONTAINER_HEADER_OFFSET as ɵCONTAINER_HEADER_OFFSET, ChangeDetectionScheduler as ɵChangeDetectionScheduler, ControlDirectiveHost as ɵControlDirectiveHost, DeferBlockBehavior as ɵDeferBlockBehavior, DeferBlockDetails as ɵDeferBlockDetails, EffectScheduler as ɵEffectScheduler, INJECTOR_SCOPE as ɵINJECTOR_SCOPE, INTERNAL_APPLICATION_ERROR_HANDLER as ɵINTERNAL_APPLICATION_ERROR_HANDLER, NG_INJ_DEF as ɵNG_INJ_DEF, NG_PROV_DEF as ɵNG_PROV_DEF, NavigateEvent as ɵNavigateEvent, Navigation as ɵNavigation, NavigationCurrentEntryChangeEvent as ɵNavigationCurrentEntryChangeEvent, NavigationDestination as ɵNavigationDestination, NavigationHistoryEntry as ɵNavigationHistoryEntry, NavigationInterceptOptions as ɵNavigationInterceptOptions, NavigationNavigateOptions as ɵNavigationNavigateOptions, NavigationOptions as ɵNavigationOptions, NavigationReloadOptions as ɵNavigationReloadOptions, NavigationResult as ɵNavigationResult, NavigationTransition as ɵNavigationTransition, NavigationType as ɵNavigationType, NavigationUpdateCurrentEntryOptions as ɵNavigationUpdateCurrentEntryOptions, NoopNgZone as ɵNoopNgZone, NotificationSource as ɵNotificationSource, PROVIDED_ZONELESS as ɵPROVIDED_ZONELESS, R3Injector as ɵR3Injector, RenderFlags as ɵRenderFlags, TracingAction as ɵTracingAction, TracingService as ɵTracingService, TracingSnapshot as ɵTracingSnapshot, ZONELESS_ENABLED as ɵZONELESS_ENABLED, getDeferBlocks as ɵgetDeferBlocks, getInjectableDef as ɵgetInjectableDef, injectChangeDetectorRef as ɵinjectChangeDetectorRef, isInjectable as ɵisInjectable, ɵɵComponentDeclaration, ɵɵDirectiveDeclaration, ɵɵInjectorDef, ɵɵPipeDeclaration, ɵɵdefineInjectable, ɵɵdefineInjector } from './_debug_node-chunk.js';
+import { Signal, WritableSignal, OutputRef, Type as Type$1, ModuleWithProviders, EnvironmentProviders, Provider, TypeProvider, ValueProvider, ClassProvider, ConstructorProvider, ExistingProvider, FactoryProvider, StaticClassProvider, ProviderToken, Injector, InjectionToken, ValueSansProvider, ExistingSansProvider, StaticClassSansProvider, ConstructorSansProvider, FactorySansProvider, ClassSansProvider, InjectOptions, InternalInjectFlags, ɵɵInjectableDeclaration as __InjectableDeclaration, AbstractType, StaticProvider, ValueEqualityFn, EventCallback } from './_chrome_dev_tools_performance-chunk.js';
+export { CreateSignalOptions, DestroyRef, DestroyableInjector, InjectableType, InjectorType, OutputRefSubscription, enableProfiling, isSignal, isWritableSignal, signal, InternalEnvironmentProviders as ɵInternalEnvironmentProviders, JSACTION_EVENT_CONTRACT as ɵJSACTION_EVENT_CONTRACT, NG_INJ_DEF as ɵNG_INJ_DEF, NG_PROV_DEF as ɵNG_PROV_DEF, Writable as ɵWritable, getComponentInstanceDeepLinkId as ɵgetComponentInstanceDeepLinkId, getInjectableDef as ɵgetInjectableDef, isEnvironmentProviders as ɵisEnvironmentProviders, isInjectable as ɵisInjectable, ɵunwrapWritableSignal, ɵɵInjectorDef, ɵɵdefineInjectable, ɵɵdefineInjector } from './_chrome_dev_tools_performance-chunk.js';
+import { InputSignalNode, TypeDecorator, SchemaMetadata, InputTransformFunction, DirectiveDefFeature, HostBindingsFunction, TAttributes, ContentQueriesFunction, ViewQueriesFunction, ComponentTemplate, ComponentDefFeature, ViewEncapsulation as ViewEncapsulation$1, ChangeDetectionStrategy as ChangeDetectionStrategy$1, TypeOrFactory, ComponentDef, DirectiveDef, PipeDef, EnvironmentInjector, NgModuleRef as NgModuleRef$1, NgModuleFactory as NgModuleFactory$1, InternalNgModuleRef, ɵɵFactoryDeclaration as __FactoryDeclaration, AfterRenderRef, EffectCleanupRegisterFn, ApplicationRef, ɵɵNgModuleDeclaration as __NgModuleDeclaration, ɵɵInjectorDeclaration as __InjectorDeclaration, NgZone, ElementRef, EmbeddedViewRef, ViewRef as ViewRef$1, ErrorDetails, DirectiveWithBindings, Binding, ComponentRef as ComponentRef$1, PlatformRef, DehydratedDeferBlock, DeferBlockConfig, DeferBlockDependencyInterceptor, DeferBlockState, TNode, LContainer, TView, TDeferBlockDetails, LView, RNode, Component, TrustedHTML, HostDirectiveConfig, ComponentType, NgModuleScopeInfoFromDecorator, ChangeDetectorRef, DependencyResolverFn, TDeferDetailsFlags, SanitizerFn, AnimationClassBindingFn, AnimationFunction, LocalRefExtractor, OpaqueViewState, GlobalTargetResolver, QueryList, RElement, RawScopeInfoFromDecorator, DependencyTypeList, ClassDebugInfo, CssSelectorList, CompilerOptions, PipeType, DirectiveType, Directive, NgModule, Pipe, TrustedScriptURL, TrustedScript } from './_debug_node-chunk.js';
+export { APP_BOOTSTRAP_LISTENER, AnimationCallbackEvent, BootstrapOptions, COMPILER_OPTIONS, CUSTOM_ELEMENTS_SCHEMA, Compiler, CompilerFactory, ComponentDecorator, CreateEffectOptions, DebugElement, DebugEventListener, DebugNode, DirectiveDecorator, EffectCleanupFn, EffectRef, ErrorHandler, EventEmitter, HostBinding, HostBindingDecorator, HostListener, HostListenerDecorator, Input, InputDecorator, ListenerOptions, MAX_ANIMATION_TIMEOUT, NO_ERRORS_SCHEMA, NgModuleDecorator, Output, OutputDecorator, PipeDecorator, Predicate, Renderer2, RendererFactory2, RendererStyleFlags2, RendererType2, Sanitizer, SecurityContext, asNativeElements, effect, getDebugNode, inputBinding, outputBinding, provideBrowserGlobalErrorListeners, twoWayBinding, ANIMATIONS_DISABLED as ɵANIMATIONS_DISABLED, AfterRenderManager as ɵAfterRenderManager, AnimationRendererType as ɵAnimationRendererType, AttributeMarker as ɵAttributeMarker, CONTAINER_HEADER_OFFSET as ɵCONTAINER_HEADER_OFFSET, ChangeDetectionScheduler as ɵChangeDetectionScheduler, ControlDirectiveHost as ɵControlDirectiveHost, DeferBlockBehavior as ɵDeferBlockBehavior, DeferBlockDetails as ɵDeferBlockDetails, EffectScheduler as ɵEffectScheduler, INJECTOR_SCOPE as ɵINJECTOR_SCOPE, INTERNAL_APPLICATION_ERROR_HANDLER as ɵINTERNAL_APPLICATION_ERROR_HANDLER, NavigateEvent as ɵNavigateEvent, Navigation as ɵNavigation, NavigationCurrentEntryChangeEvent as ɵNavigationCurrentEntryChangeEvent, NavigationDestination as ɵNavigationDestination, NavigationHistoryEntry as ɵNavigationHistoryEntry, NavigationInterceptOptions as ɵNavigationInterceptOptions, NavigationNavigateOptions as ɵNavigationNavigateOptions, NavigationOptions as ɵNavigationOptions, NavigationReloadOptions as ɵNavigationReloadOptions, NavigationResult as ɵNavigationResult, NavigationTransition as ɵNavigationTransition, NavigationType as ɵNavigationType, NavigationUpdateCurrentEntryOptions as ɵNavigationUpdateCurrentEntryOptions, NoopNgZone as ɵNoopNgZone, NotificationSource as ɵNotificationSource, PROVIDED_ZONELESS as ɵPROVIDED_ZONELESS, R3Injector as ɵR3Injector, RenderFlags as ɵRenderFlags, TracingAction as ɵTracingAction, TracingService as ɵTracingService, TracingSnapshot as ɵTracingSnapshot, ZONELESS_ENABLED as ɵZONELESS_ENABLED, getDeferBlocks as ɵgetDeferBlocks, injectChangeDetectorRef as ɵinjectChangeDetectorRef, ɵɵComponentDeclaration, ɵɵDirectiveDeclaration, ɵɵPipeDeclaration } from './_debug_node-chunk.js';
 import { ResourceOptions, ResourceRef, WritableResource, ResourceStatus, ResourceSnapshot, Resource, ResourceParamsContext, ResourceStreamingLoader, ResourceStreamItem, DebounceTimer, DebouncedOptions } from './_api-chunk.js';
 export { BaseResourceOptions, OutputEmitterRef, OutputOptions, PromiseResourceOptions, ResourceDependencyError, ResourceLoader, ResourceLoaderParams, ResourceParamsStatus, StreamingResourceOptions, output, getOutputDestroyRef as ɵgetOutputDestroyRef } from './_api-chunk.js';
 import './_event_dispatcher-chunk.js';
 import { Observable, Subscribable } from 'rxjs';
-import * as _angular_core from '@angular/core';
 export { setAlternateWeakRefImpl as ɵsetAlternateWeakRefImpl } from './_weak_ref-chunk.js';
 import { ReactiveNodeKind } from '@angular/core/primitives/signals';
 import { ToolExecuteCallbackOptions, ModelContextTool, ModelContextToolFromSchema } from '../third_party/webmcp-types/index.js';
@@ -2149,7 +2148,7 @@ interface IterableDifferFactory {
 declare class IterableDiffers {
     private factories;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<IterableDiffers>;
+    static ɵprov: __InjectableDeclaration<IterableDiffers>;
     constructor(factories: IterableDifferFactory[]);
     static create(factories: IterableDifferFactory[], parent?: IterableDiffers): IterableDiffers;
     /**
@@ -2272,7 +2271,7 @@ interface KeyValueDifferFactory {
  */
 declare class KeyValueDiffers {
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<KeyValueDiffers>;
+    static ɵprov: __InjectableDeclaration<KeyValueDiffers>;
     private readonly factories;
     constructor(factories: KeyValueDifferFactory[]);
     static create(factories: KeyValueDifferFactory[], parent?: KeyValueDiffers): KeyValueDiffers;
@@ -2967,7 +2966,7 @@ declare const PLATFORM_ID: InjectionToken<Object>;
  * module has been loaded.
  * @publicApi
  */
-declare const ANIMATION_MODULE_TYPE: InjectionToken<"BrowserAnimations" | "NoopAnimations">;
+declare const ANIMATION_MODULE_TYPE: InjectionToken<'BrowserAnimations' | 'NoopAnimations'>;
 /**
  * Token used to configure the [Content Security Policy](https://web.dev/strict-csp/) nonce that
  * Angular will apply when inserting inline styles. If not provided, Angular will look up its value
@@ -3816,7 +3815,7 @@ declare class DehydratedBlockRegistry {
     private awaitingCallbacks;
     awaitParentBlock(topmostParentBlock: string, callback: Function): void;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<DehydratedBlockRegistry>;
+    static ɵprov: __InjectableDeclaration<DehydratedBlockRegistry>;
 }
 
 /**
@@ -3871,7 +3870,7 @@ declare class TimerScheduler implements OnDestroy {
     private clearTimeout;
     ngOnDestroy(): void;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<TimerScheduler>;
+    static ɵprov: __InjectableDeclaration<TimerScheduler>;
 }
 
 /**
@@ -4083,7 +4082,7 @@ declare function makeStateKey<T = void>(key: string): StateKey<T>;
  */
 declare class TransferState {
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<TransferState>;
+    static ɵprov: __InjectableDeclaration<TransferState>;
     private onSerializeCallbacks;
     /**
      * Get the value corresponding to a key. Return `defaultValue` if key is not found.
@@ -4412,7 +4411,7 @@ declare class PendingTasksInternal implements OnDestroy {
     remove(taskId: number): void;
     ngOnDestroy(): void;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<PendingTasksInternal>;
+    static ɵprov: __InjectableDeclaration<PendingTasksInternal>;
 }
 
 /**
@@ -5495,7 +5494,7 @@ declare class ViewRef<T> implements EmbeddedViewRef<T>, ChangeDetectorRef {
      *
      * This may be different from `_lView` if the `_cdRefInjectingView` is an embedded view.
      */
-    _cdRefInjectingView?: LView | undefined);
+    _cdRefInjectingView?: LView<unknown> | undefined);
     get context(): T;
     /**
      * @deprecated Replacing the full context object is not supported. Modify the context
@@ -9361,7 +9360,7 @@ declare class PendingTasks {
      */
     run(fn: () => Promise<unknown>): void;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<PendingTasks>;
+    static ɵprov: __InjectableDeclaration<PendingTasks>;
 }
 
 /**

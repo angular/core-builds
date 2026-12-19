@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-4854ad4
+ * @license Angular v22.4.0-next.2+sha-e78f945
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9,7 +9,7 @@ import './_event_dispatcher-chunk.js';
 import { InjectionToken, Type, ProviderToken, InjectOptions } from './core.js';
 import { DeferBlockState, DeferBlockBehavior } from './_debug_node-chunk.js';
 import { ɵDeferBlockDetails as DeferBlockDetails, ComponentRef, DebugElement, ElementRef, ChangeDetectorRef, NgZone, SchemaMetadata, PlatformRef, NgModule, Component, Directive, Pipe, Binding, ɵNavigation as Navigation, ɵNavigationHistoryEntry as NavigationHistoryEntry, ɵNavigationNavigateOptions as NavigationNavigateOptions, ɵNavigationResult as NavigationResult, ɵNavigationOptions as NavigationOptions, ɵNavigateEvent as NavigateEvent, ɵNavigationDestination as NavigationDestination, ɵNavigationCurrentEntryChangeEvent as NavigationCurrentEntryChangeEvent, ɵNavigationTransition as NavigationTransition, ɵNavigationUpdateCurrentEntryOptions as NavigationUpdateCurrentEntryOptions, ɵNavigationReloadOptions as NavigationReloadOptions } from './core.js';
-import * as _angular_core from '@angular/core';
+import * as i0 from '@angular/core';
 import 'rxjs';
 import './_effect-chunk.js';
 import '@angular/core/primitives/di';
@@ -897,8 +897,8 @@ declare class Log<T = string> {
     fn(value: T): () => void;
     clear(): void;
     result(): string;
-    static ɵfac: _angular_core.ɵɵFactoryDeclaration<Log<any>, never>;
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<any>;
+    static ɵfac: i0.ɵɵFactoryDeclaration<Log<any>, never>;
+    static ɵprov: i0.ɵɵInjectableDeclaration<any>;
 }
 
 export { ComponentFixture, ComponentFixtureAutoDetect, ComponentFixtureNoNgZone, DeferBlockBehavior, DeferBlockFixture, DeferBlockState, DirectiveFixture, InjectSetupWrapper, TestBed, TestComponentRenderer, discardPeriodicTasks, fakeAsync, flush, flushMicrotasks, getTestBed, inject, resetFakeAsyncZone, tick, waitForAsync, withModule, FakeNavigation as ɵFakeNavigation, Log as ɵLog, MetadataOverrider as ɵMetadataOverrider, getCleanupHook as ɵgetCleanupHook };

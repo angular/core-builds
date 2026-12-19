@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-4854ad4
+ * @license Angular v22.4.0-next.2+sha-e78f945
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9,7 +9,6 @@ import { ValueEqualityFn } from './primitives-signals.js';
 import { OutputRef, DestroyRef, Injector, Signal } from './core.js';
 import { OutputOptions, BaseResourceOptions, ResourceLoaderParams, ResourceRef } from './core.js';
 import './_event_dispatcher-chunk.js';
-import '@angular/core';
 
 /**
  * Declares an Angular output that is using an RxJS observable as a source

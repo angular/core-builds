@@ -1,16 +1,15 @@
 /**
- * @license Angular v22.4.0-next.2+sha-4854ad4
+ * @license Angular v22.4.0-next.2+sha-e78f945
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 
-import { InjectionToken, Type, AbstractType, ValueProvider, ExistingProvider, FactoryProvider, ConstructorProvider, StaticClassProvider, ClassProvider, EnvironmentProviders, Injector, ProviderToken, InjectOptions, Provider, ProcessProvidersFunction, ModuleWithProviders, DestroyRef, InternalInjectFlags, WritableSignal, OutputRef, StaticProvider } from './_chrome_dev_tools_performance-chunk.js';
+import { InjectionToken, Type, AbstractType, Injector, ProviderToken, InjectOptions, Provider, EnvironmentProviders, ProcessProvidersFunction, ModuleWithProviders, ɵɵInjectableDeclaration as __InjectableDeclaration, DestroyRef, InternalInjectFlags, WritableSignal, OutputRef, StaticProvider } from './_chrome_dev_tools_performance-chunk.js';
 import { Observable, Subject, Subscription } from 'rxjs';
 import './_event_dispatcher-chunk.js';
 import { ReactiveNode } from './_formatter-chunk.js';
 import { SignalNode, BaseEffectNode } from './_effect-chunk.js';
 import { Injector as Injector$1, InjectionToken as InjectionToken$1, NotFound } from '@angular/core/primitives/di';
-import * as _angular_core from '@angular/core';
 
 /**
  * Reactive node type for an input signal. An input signal extends a signal.
@@ -2069,157 +2068,6 @@ declare const enum LContainerFlags {
     LogicalOnly = 4
 }
 
-/**
- * Information about how a type or `InjectionToken` interfaces with the DI system.
- *
- * At a minimum, this includes a `factory` which defines how to create the given type `T`, possibly
- * requesting injection of other types if necessary.
- *
- * Optionally, a `providedIn` parameter specifies that the given type belongs to a particular
- * `Injector`, `NgModule`, or a special scope (e.g. `'root'`). A value of `null` indicates
- * that the injectable does not belong to any scope.
- *
- * @codeGenApi
- * @publicApi The ViewEngine compiler emits code with this type for injectables. This code is
- *   deployed to npm, and should be treated as public api.
-
- */
-interface ɵɵInjectableDeclaration<T> {
-    /**
-     * Specifies that the given type belongs to a particular injector:
-     * - `InjectorType` such as `NgModule`,
-     * - `'root'` the root injector
-     * - `'any'` all injectors.
-     * - `null`, does not belong to any injector. Must be explicitly listed in the injector
-     *   `providers`.
-     */
-    providedIn: InjectorType<any> | 'root' | 'platform' | 'any' | 'environment' | null;
-    /**
-     * The token to which this definition belongs.
-     *
-     * Note that this may not be the same as the type that the `factory` will create.
-     */
-    token: unknown;
-    /**
-     * Factory method to execute to create an instance of the injectable.
-     */
-    factory: (t?: Type<any>) => any;
-    /**
-     * In a case of no explicit injector, a location where the instance of the injectable is stored.
-     */
-    value: any;
-}
-/**
- * Information about the providers to be included in an `Injector` as well as how the given type
- * which carries the information should be created by the DI system.
- *
- * An `InjectorDef` can import other types which have `InjectorDefs`, forming a deep nested
- * structure of providers with a defined priority (identically to how `NgModule`s also have
- * an import/dependency structure).
- *
- * NOTE: This is a private type and should not be exported
- *
- * @codeGenApi
- */
-interface ɵɵInjectorDef<T> {
-    providers: (Type<any> | ValueProvider | ExistingProvider | FactoryProvider | ConstructorProvider | StaticClassProvider | ClassProvider | EnvironmentProviders | any[])[];
-    imports: (InjectorType<any> | InjectorTypeWithProviders<any>)[];
-}
-/**
- * A `Type` which has a `ɵprov: ɵɵInjectableDeclaration` static field.
- *
- * `InjectableType`s contain their own Dependency Injection metadata and are usable in an
- * `InjectorDef`-based `StaticInjector`.
- *
- * @publicApi
- */
-interface InjectableType<T> extends Type<T> {
-    /**
-     * Opaque type whose structure is highly version dependent. Do not rely on any properties.
-     */
-    ɵprov: unknown;
-}
-/**
- * A type which has an `InjectorDef` static field.
- *
- * `InjectorTypes` can be used to configure a `StaticInjector`.
- *
- * This is an opaque type whose structure is highly version dependent. Do not rely on any
- * properties.
- *
- * @publicApi
- */
-interface InjectorType<T> extends Type<T> {
-    ɵfac?: unknown;
-    ɵinj: unknown;
-}
-/**
- * Describes the `InjectorDef` equivalent of a `ModuleWithProviders`, an `InjectorType` with an
- * associated array of providers.
- *
- * Objects of this type can be listed in the imports section of an `InjectorDef`.
- *
- * NOTE: This is a private type and should not be exported
- */
-interface InjectorTypeWithProviders<T> {
-    ngModule: InjectorType<T>;
-    providers?: (Type<any> | ValueProvider | ExistingProvider | FactoryProvider | ConstructorProvider | StaticClassProvider | ClassProvider | EnvironmentProviders | any[])[];
-}
-/**
- * Construct an injectable definition which defines how a token will be constructed by the DI
- * system, and in which injectors (if any) it will be available.
- *
- * This should be assigned to a static `ɵprov` field on a type, which will then be an
- * `InjectableType`.
- *
- * Options:
- * * `providedIn` determines which injectors will include the injectable, by either associating it
- *   with an `@NgModule` or other `InjectorType`, or by specifying that this injectable should be
- *   provided in the `'root'` injector, which will be the application-level injector in most apps.
- * * `factory` gives the zero argument function which will create an instance of the injectable.
- *   The factory can call [`inject`](api/core/inject) to access the `Injector` and request injection
- * of dependencies.
- *
- * @codeGenApi
- * @publicApi This instruction has been emitted by ViewEngine for some time and is deployed to npm.
- */
-declare function ɵɵdefineInjectable<T>(opts: {
-    token: unknown;
-    providedIn?: Type<any> | 'root' | 'platform' | 'any' | 'environment' | null;
-    factory: (parent?: Type<any>) => T;
-}): ɵɵInjectableDeclaration<T>;
-/**
- * Construct an `InjectorDef` which configures an injector.
- *
- * This should be assigned to a static injector def (`ɵinj`) field on a type, which will then be an
- * `InjectorType`.
- *
- * Options:
- *
- * * `providers`: an optional array of providers to add to the injector. Each provider must
- *   either have a factory or point to a type which has a `ɵprov` static property (the
- *   type must be an `InjectableType`).
- * * `imports`: an optional array of imports of other `InjectorType`s or `InjectorTypeWithModule`s
- *   whose providers will also be added to the injector. Locally provided types will override
- *   providers from imports.
- *
- * @codeGenApi
- */
-declare function ɵɵdefineInjector(options: {
-    providers?: any[];
-    imports?: any[];
-}): unknown;
-/**
- * Read the injectable def (`ɵprov`) for `type` in a way which is immune to accidentally reading
- * inherited value.
- *
- * @param type A type which may have its own (non-inherited) `ɵprov`.
- */
-declare function getInjectableDef<T>(type: any): ɵɵInjectableDeclaration<T> | null;
-declare function isInjectable(type: any): boolean;
-declare const NG_PROV_DEF: string;
-declare const NG_INJ_DEF: string;
-
 type InjectorScope = 'root' | 'platform' | 'environment';
 /**
  * An internal token whose presence in an injector indicates that the injector should treat itself
@@ -3271,7 +3119,7 @@ declare enum SecurityContext {
 declare abstract class Sanitizer {
     abstract sanitize(context: SecurityContext, value: {} | string | null): string | null;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<null>;
+    static ɵprov: __InjectableDeclaration<null>;
 }
 
 /**
@@ -3290,7 +3138,7 @@ declare class AfterRenderManager {
     impl: AfterRenderImpl | null;
     execute(): void;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<AfterRenderManager>;
+    static ɵprov: __InjectableDeclaration<AfterRenderManager>;
 }
 declare class AfterRenderImpl {
     private readonly ngZone;
@@ -3313,7 +3161,7 @@ declare class AfterRenderImpl {
     unregister(sequence: AfterRenderSequence): void;
     protected maybeTrace<T>(fn: () => T, snapshot: TracingSnapshot | null): T;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<AfterRenderImpl>;
+    static ɵprov: __InjectableDeclaration<AfterRenderImpl>;
 }
 type AfterRenderHook = (value?: unknown) => unknown;
 type AfterRenderHooks = [
@@ -3376,7 +3224,7 @@ declare abstract class EffectScheduler {
     /** Remove a scheduled effect */
     abstract remove(e: SchedulableEffect): void;
     /** @nocollapse */
-    static ɵprov: _angular_core.ɵɵInjectableDeclaration<ZoneAwareEffectScheduler>;
+    static ɵprov: __InjectableDeclaration<ZoneAwareEffectScheduler>;
 }
 /**
  * Queues effects per zone. Root effects run when `flush()` is called from `ApplicationRef`'s
@@ -6040,7 +5888,7 @@ declare class ApplicationRef {
      */
     get viewCount(): number;
     static ɵfac: ɵɵFactoryDeclaration<ApplicationRef, never>;
-    static ɵprov: ɵɵInjectableDeclaration<any>;
+    static ɵprov: __InjectableDeclaration<any>;
 }
 
 interface NavigationEventMap {
@@ -6207,7 +6055,7 @@ declare class Compiler {
      */
     getModuleId(moduleType: Type<any>): string | undefined;
     static ɵfac: ɵɵFactoryDeclaration<Compiler, never>;
-    static ɵprov: ɵɵInjectableDeclaration<any>;
+    static ɵprov: __InjectableDeclaration<any>;
 }
 /**
  * Options for creating a compiler.
@@ -6300,7 +6148,7 @@ declare class PlatformRef {
      */
     get destroyed(): boolean;
     static ɵfac: ɵɵFactoryDeclaration<PlatformRef, never>;
-    static ɵprov: ɵɵInjectableDeclaration<any>;
+    static ɵprov: __InjectableDeclaration<any>;
 }
 
 /**
@@ -7635,5 +7483,5 @@ declare function getDebugNode(nativeNode: any): DebugNode | null;
  */
 type Predicate<T> = (value: T) => boolean;
 
-export { ANIMATIONS_DISABLED, APP_BOOTSTRAP_LISTENER, AfterRenderManager, AnimationRendererType, ApplicationRef, AttributeMarker, COMPILER_OPTIONS, CONTAINER_HEADER_OFFSET, CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionScheduler, ChangeDetectionStrategy, ChangeDetectorRef, Compiler, CompilerFactory, Component, ComponentRef, DebugElement, DebugEventListener, DebugNode, DeferBlockBehavior, DeferBlockState, Directive, EffectScheduler, ElementRef, EmbeddedViewRef, EnvironmentInjector, ErrorHandler, EventEmitter, HostBinding, HostListener, INJECTOR_SCOPE, INTERNAL_APPLICATION_ERROR_HANDLER, Input, MAX_ANIMATION_TIMEOUT, NG_INJ_DEF, NG_PROV_DEF, NO_ERRORS_SCHEMA, NavigateEvent, Navigation, NavigationCurrentEntryChangeEvent, NavigationDestination, NavigationHistoryEntry, NavigationTransition, NgModule, NgModuleFactory, NgModuleRef, NgZone, NoopNgZone, NotificationSource, Output, PROVIDED_ZONELESS, Pipe, PlatformRef, QueryList, R3Injector, RenderFlags, Renderer2, RendererFactory2, RendererStyleFlags2, Sanitizer, SecurityContext, TDeferDetailsFlags, TracingAction, TracingService, ViewEncapsulation, ViewRef, ZONELESS_ENABLED, asNativeElements, effect, getDebugNode, getDeferBlocks, getInjectableDef, injectChangeDetectorRef, inputBinding, isInjectable, outputBinding, provideBrowserGlobalErrorListeners, twoWayBinding, ɵɵdefineInjectable, ɵɵdefineInjector };
-export type { AfterRenderRef, AnimationCallbackEvent, AnimationClassBindingFn, AnimationFunction, Binding, BootstrapOptions, ClassDebugInfo, CompilerOptions, ComponentDecorator, ComponentDef, ComponentDefFeature, ComponentTemplate, ComponentType, ContentQueriesFunction, ControlDirectiveHost, CreateEffectOptions, CssSelectorList, DeferBlockConfig, DeferBlockDependencyInterceptor, DeferBlockDetails, DehydratedDeferBlock, DependencyResolverFn, DependencyTypeList, DirectiveDecorator, DirectiveDef, DirectiveDefFeature, DirectiveType, DirectiveWithBindings, EffectCleanupFn, EffectCleanupRegisterFn, EffectRef, ErrorDetails, GlobalTargetResolver, HostBindingDecorator, HostBindingsFunction, HostDirectiveConfig, HostListenerDecorator, InjectableType, InjectorType, InputDecorator, InputSignalNode, InputTransformFunction, InternalNgModuleRef, LContainer, LView, ListenerOptions, LocalRefExtractor, NavigationInterceptOptions, NavigationNavigateOptions, NavigationOptions, NavigationReloadOptions, NavigationResult, NavigationType, NavigationUpdateCurrentEntryOptions, NgModuleDecorator, NgModuleScopeInfoFromDecorator, OpaqueViewState, OutputDecorator, PipeDecorator, PipeDef, PipeType, Predicate, RElement, RNode, RawScopeInfoFromDecorator, RendererType2, SanitizerFn, SchemaMetadata, TAttributes, TDeferBlockDetails, TNode, TView, TracingSnapshot, TrustedHTML, TrustedScript, TrustedScriptURL, TypeDecorator, TypeOrFactory, ViewQueriesFunction, ɵɵComponentDeclaration, ɵɵDirectiveDeclaration, ɵɵFactoryDeclaration, ɵɵInjectableDeclaration, ɵɵInjectorDeclaration, ɵɵInjectorDef, ɵɵNgModuleDeclaration, ɵɵPipeDeclaration };
+export { ANIMATIONS_DISABLED, APP_BOOTSTRAP_LISTENER, AfterRenderManager, AnimationRendererType, ApplicationRef, AttributeMarker, COMPILER_OPTIONS, CONTAINER_HEADER_OFFSET, CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionScheduler, ChangeDetectionStrategy, ChangeDetectorRef, Compiler, CompilerFactory, Component, ComponentRef, DebugElement, DebugEventListener, DebugNode, DeferBlockBehavior, DeferBlockState, Directive, EffectScheduler, ElementRef, EmbeddedViewRef, EnvironmentInjector, ErrorHandler, EventEmitter, HostBinding, HostListener, INJECTOR_SCOPE, INTERNAL_APPLICATION_ERROR_HANDLER, Input, MAX_ANIMATION_TIMEOUT, NO_ERRORS_SCHEMA, NavigateEvent, Navigation, NavigationCurrentEntryChangeEvent, NavigationDestination, NavigationHistoryEntry, NavigationTransition, NgModule, NgModuleFactory, NgModuleRef, NgZone, NoopNgZone, NotificationSource, Output, PROVIDED_ZONELESS, Pipe, PlatformRef, QueryList, R3Injector, RenderFlags, Renderer2, RendererFactory2, RendererStyleFlags2, Sanitizer, SecurityContext, TDeferDetailsFlags, TracingAction, TracingService, ViewEncapsulation, ViewRef, ZONELESS_ENABLED, asNativeElements, effect, getDebugNode, getDeferBlocks, injectChangeDetectorRef, inputBinding, outputBinding, provideBrowserGlobalErrorListeners, twoWayBinding };
+export type { AfterRenderRef, AnimationCallbackEvent, AnimationClassBindingFn, AnimationFunction, Binding, BootstrapOptions, ClassDebugInfo, CompilerOptions, ComponentDecorator, ComponentDef, ComponentDefFeature, ComponentTemplate, ComponentType, ContentQueriesFunction, ControlDirectiveHost, CreateEffectOptions, CssSelectorList, DeferBlockConfig, DeferBlockDependencyInterceptor, DeferBlockDetails, DehydratedDeferBlock, DependencyResolverFn, DependencyTypeList, DirectiveDecorator, DirectiveDef, DirectiveDefFeature, DirectiveType, DirectiveWithBindings, EffectCleanupFn, EffectCleanupRegisterFn, EffectRef, ErrorDetails, GlobalTargetResolver, HostBindingDecorator, HostBindingsFunction, HostDirectiveConfig, HostListenerDecorator, InputDecorator, InputSignalNode, InputTransformFunction, InternalNgModuleRef, LContainer, LView, ListenerOptions, LocalRefExtractor, NavigationInterceptOptions, NavigationNavigateOptions, NavigationOptions, NavigationReloadOptions, NavigationResult, NavigationType, NavigationUpdateCurrentEntryOptions, NgModuleDecorator, NgModuleScopeInfoFromDecorator, OpaqueViewState, OutputDecorator, PipeDecorator, PipeDef, PipeType, Predicate, RElement, RNode, RawScopeInfoFromDecorator, RendererType2, SanitizerFn, SchemaMetadata, TAttributes, TDeferBlockDetails, TNode, TView, TracingSnapshot, TrustedHTML, TrustedScript, TrustedScriptURL, TypeDecorator, TypeOrFactory, ViewQueriesFunction, ɵɵComponentDeclaration, ɵɵDirectiveDeclaration, ɵɵFactoryDeclaration, ɵɵInjectorDeclaration, ɵɵNgModuleDeclaration, ɵɵPipeDeclaration };
