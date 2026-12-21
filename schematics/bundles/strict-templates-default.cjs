@@ -1,39 +1,18 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-15398f2
+ * @license Angular v22.4.0-next.2+sha-83f5315
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 'use strict';
 
+var jsonFile = require('./json-file-C4dQCkBP.cjs');
 var project_tsconfig_paths = require('./project_tsconfig_paths-DaUdSee4.cjs');
-var jsonFile = require('./json-file-RJY0pCW_.cjs');
-var ts = require('typescript');
-var path = require('node:path');
-require('@angular-devkit/core');
+require('node:path');
+require('typescript');
 require('node:os');
+require('@angular-devkit/core');
 
-function getResolvedAngularCompilerOptions(tree, tsconfigPath) {
-    if (!tree.exists(tsconfigPath))
-        return {};
-    const sourceFile = ts.readJsonConfigFile(tsconfigPath, (path) => tree.readText(path));
-    const config = ts.convertToObject(sourceFile, []);
-    let angularOptions = config.angularCompilerOptions || {};
-    // Manually resolve inheritance for Angular-specific options.
-    // Since the TypeScript API doesn't perform a deep merge of custom/non-standard keys
-    // during config parsing, we must traverse the inheritance chain manually
-    if (config.extends) {
-        // Management extends property...
-        const parentPath = path.join(path.dirname(tsconfigPath), config.extends);
-        const parentOptions = getResolvedAngularCompilerOptions(tree, parentPath);
-        // Merge: the options of the current file overwrite those of the parent
-        angularOptions = {
-            ...parentOptions,
-            ...angularOptions,
-        };
-    }
-    return angularOptions;
-}
 /**
  * Migration that adds `strictTemplates: false` to `tsconfig.json` files.
  */
@@ -51,7 +30,7 @@ function migrate() {
                 Object.keys(compilerOptions).length === 0) {
                 continue;
             }
-            const angularOptions = getResolvedAngularCompilerOptions(tree, tsconfigPath);
+            const angularOptions = jsonFile.getResolvedAngularCompilerOptions(tree, tsconfigPath);
             if (angularOptions['strictTemplates'] !== undefined) {
                 continue;
             }

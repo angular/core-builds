@@ -1,12 +1,47 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-15398f2
+ * @license Angular v22.4.0-next.2+sha-83f5315
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 'use strict';
 
+var path = require('node:path');
+var ts = require('typescript');
 var require$$0$1 = require('node:os');
+
+/**
+ * Reads the `angularCompilerOptions` of a tsconfig file, merged with the ones of the files it
+ * extends. Extended files that can't be read are ignored.
+ */
+function getResolvedAngularCompilerOptions(tree, tsconfigPath) {
+    if (!tree.exists(tsconfigPath))
+        return {};
+    const sourceFile = ts.readJsonConfigFile(tsconfigPath, (path) => tree.readText(path));
+    const config = ts.convertToObject(sourceFile, []);
+    // Manually resolve inheritance for Angular-specific options.
+    // Since the TypeScript API doesn't perform a deep merge of custom/non-standard keys
+    // during config parsing, we must traverse the inheritance chain manually.
+    // `extends` can be an array, in which case later files override earlier ones.
+    const parentPaths = config.extends === undefined ? [] : [config.extends].flat();
+    let angularOptions = {};
+    for (const parentPath of parentPaths) {
+        if (typeof parentPath !== 'string') {
+            continue;
+        }
+        try {
+            angularOptions = {
+                ...angularOptions,
+                ...getResolvedAngularCompilerOptions(tree, path.join(path.dirname(tsconfigPath), parentPath)),
+            };
+        }
+        catch {
+            // E.g. a file outside of the workspace, which the tree can't read.
+        }
+    }
+    // The options of the current file overwrite those of its parents.
+    return { ...angularOptions, ...config.angularCompilerOptions };
+}
 
 function getAugmentedNamespace(n) {
   if (Object.prototype.hasOwnProperty.call(n, '__esModule')) return n;
@@ -1779,24 +1814,24 @@ function applyEdits(text, edits) {
 }
 
 var main = /*#__PURE__*/Object.freeze({
-	__proto__: null,
-	get ParseErrorCode () { return ParseErrorCode; },
-	get ScanError () { return ScanError; },
-	get SyntaxKind () { return SyntaxKind; },
-	applyEdits: applyEdits,
-	createScanner: createScanner,
-	findNodeAtLocation: findNodeAtLocation,
-	findNodeAtOffset: findNodeAtOffset,
-	format: format,
-	getLocation: getLocation,
-	getNodePath: getNodePath,
-	getNodeValue: getNodeValue,
-	modify: modify,
-	parse: parse,
-	parseTree: parseTree,
-	printParseErrorCode: printParseErrorCode,
-	stripComments: stripComments,
-	visit: visit
+    __proto__: null,
+    get ParseErrorCode () { return ParseErrorCode; },
+    get ScanError () { return ScanError; },
+    get SyntaxKind () { return SyntaxKind; },
+    applyEdits: applyEdits,
+    createScanner: createScanner,
+    findNodeAtLocation: findNodeAtLocation,
+    findNodeAtOffset: findNodeAtOffset,
+    format: format,
+    getLocation: getLocation,
+    getNodePath: getNodePath,
+    getNodeValue: getNodeValue,
+    modify: modify,
+    parse: parse,
+    parseTree: parseTree,
+    printParseErrorCode: printParseErrorCode,
+    stripComments: stripComments,
+    visit: visit
 });
 
 var require$$0 = /*@__PURE__*/getAugmentedNamespace(main);
@@ -1913,4 +1948,5 @@ function requireJsonFile () {
 
 var jsonFileExports = requireJsonFile();
 
+exports.getResolvedAngularCompilerOptions = getResolvedAngularCompilerOptions;
 exports.jsonFileExports = jsonFileExports;

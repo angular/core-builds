@@ -1,15 +1,17 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-15398f2
+ * @license Angular v22.4.0-next.2+sha-83f5315
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 'use strict';
 
+var jsonFile = require('./json-file-C4dQCkBP.cjs');
 var project_tsconfig_paths = require('./project_tsconfig_paths-DaUdSee4.cjs');
-var jsonFile = require('./json-file-RJY0pCW_.cjs');
-require('@angular-devkit/core');
+require('node:path');
+require('typescript');
 require('node:os');
+require('@angular-devkit/core');
 
 function migrate() {
     return async (tree) => {
@@ -23,6 +25,14 @@ function migrate() {
             if (!compilerOptions ||
                 typeof compilerOptions !== 'object' ||
                 Object.keys(compilerOptions).length === 0) {
+                continue;
+            }
+            // Extended diagnostics only run with `strictTemplates`, and configuring them without it is a
+            // compilation error (NG4003). An unset `strictTemplates` is treated as disabled, which only
+            // works because migrations of the same version run in alphabetical order: the
+            // `strict-templates-default` migration runs after this one and sets `strictTemplates: false`
+            // when it isn't set.
+            if (jsonFile.getResolvedAngularCompilerOptions(tree, tsconfigPath)['strictTemplates'] !== true) {
                 continue;
             }
             json.modify(['angularCompilerOptions', 'extendedDiagnostics', 'checks', 'nullishCoalescingNotNullable'], 'suppress');
