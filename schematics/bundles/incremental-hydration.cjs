@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-146cf88
+ * @license Angular v22.3.4+sha-9fa14d1
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -49,7 +49,10 @@ class IncrementalHydrationMigration extends project_paths.TsurgeFunnelMigration 
                             requestedFile: sf,
                         });
                         const exprText = printer.printNode(ts.EmitHint.Unspecified, withNoIncrementalExpr, sf);
-                        const insertPos = node.arguments.end;
+                        // Insert after the last argument, rather than at the end of the list, so that a
+                        // trailing comma stays after the new argument.
+                        const lastArg = node.arguments[node.arguments.length - 1];
+                        const insertPos = lastArg ? lastArg.getEnd() : node.arguments.end;
                         const toInsert = node.arguments.length > 0 ? `, ${exprText}()` : `${exprText}()`;
                         replacements.push(new project_paths.Replacement(project_paths.projectFile(sf, info), new project_paths.TextUpdate({
                             position: insertPos,
