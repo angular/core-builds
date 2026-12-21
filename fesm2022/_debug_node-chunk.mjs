@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.3.4+sha-c3e2413
+ * @license Angular v22.3.4+sha-ade5c9c
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9619,7 +9619,7 @@ class ComponentFactory {
   }
 }
 function createRootTView(rootSelectorOrNode, componentDef, componentBindings, directives, allowNonStandaloneDirectives) {
-  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.3.4+sha-c3e2413'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
+  const tAttributes = rootSelectorOrNode ? ['ng-version', '22.3.4+sha-ade5c9c'] : extractAttrsAndClassesFromSelector(componentDef.selectors[0]);
   let creationBindings = null;
   let updateBindings = null;
   let varsToAllocate = 0;
@@ -13009,7 +13009,7 @@ function getDeepLinkProperties(instance) {
 const eventsStack = [];
 function getBaseDocUrl() {
   const full = VERSION.full;
-  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.3.4+sha-c3e2413';
+  const isPreRelease = full.includes('-next') || full.includes('-rc') || full === '22.3.4+sha-ade5c9c';
   const prefix = isPreRelease ? 'next' : `v${VERSION.major}`;
   return `https://${prefix}.angular.dev`;
 }
@@ -16212,7 +16212,10 @@ function applyUpdateOpCodes(tView, lView, updateOpCodes, bindingsStartIndex, cha
                 const tNodeOrTagName = tView.data[nodeIndex];
                 ngDevMode && assertDefined(tNodeOrTagName, 'Experting TNode or string');
                 if (typeof tNodeOrTagName === 'string') {
-                  setElementAttribute(lView[RENDERER], lView[nodeIndex], null, tNodeOrTagName, propName, value, sanitizeFn);
+                  const rElement = lView[nodeIndex];
+                  if (rElement !== null) {
+                    setElementAttribute(lView[RENDERER], rElement, null, tNodeOrTagName, propName, value, sanitizeFn);
+                  }
                 } else {
                   const prevSelectedIndex = getSelectedIndex();
                   setSelectedIndex(nodeIndex);
@@ -16257,6 +16260,9 @@ function applyIcuUpdateCase(tView, tIcu, bindingsStartIndex, lView) {
   if (activeCaseIndex !== null) {
     let mask = changeMask;
     if (activeCaseIndex < 0) {
+      if (!lView[tIcu.anchorIdx]) {
+        return;
+      }
       activeCaseIndex = lView[tIcu.currentCaseLViewIndex] = ~activeCaseIndex;
       mask = -1;
     }
@@ -16848,7 +16854,7 @@ function walkIcuTree(ast, tView, tIcu, lView, sharedUpdateOpCodes, create, remov
             const tagNameWithNamespace = namespace ? `:${namespace}:${tagName}` : tagName;
             if (hasBinding) {
               if (Object.hasOwn(VALID_ATTRS, lowerAttrName)) {
-                generateBindingUpdateOpCodes(update, attr.value, newIndex, attr.name, 0, i18nResolveSanitizer(lowerAttrName, tagNameWithNamespace));
+                bindingMask = generateBindingUpdateOpCodes(update, attr.value, newIndex, attr.name, 0, i18nResolveSanitizer(lowerAttrName, tagNameWithNamespace)) | bindingMask;
               } else {
                 ngDevMode && console.warn(`WARNING: ignoring unsafe attribute value ` + `${lowerAttrName} on element ${tagName} ` + `(see ${XSS_SECURITY_URL})`);
               }

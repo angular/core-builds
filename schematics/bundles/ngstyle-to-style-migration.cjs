@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c3e2413
+ * @license Angular v22.3.4+sha-ade5c9c
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -29,7 +29,14 @@ const commonModuleImportsStr = 'CommonModule';
 function migrateNgStyleBindings(template, config, componentNode, typeChecker) {
     const parsed = parse_html.parseTemplate(template);
     if (!parsed.tree || !parsed.tree.rootNodes.length) {
-        return { migrated: template, changed: false, replacementCount: 0, canRemoveCommonModule: false };
+        return {
+            migrated: template,
+            changed: false,
+            replacementCount: 0,
+            // A template that can't be parsed may still use `NgStyle`.
+            canRemoveNgStyle: parsed.tree !== undefined,
+            canRemoveCommonModule: false,
+        };
     }
     const visitor = new NgStyleCollector(template, componentNode, typeChecker);
     compiler.visitAll(visitor, parsed.tree.rootNodes, config);
@@ -47,6 +54,7 @@ function migrateNgStyleBindings(template, config, componentNode, typeChecker) {
         migrated: newTemplate,
         changed,
         replacementCount,
+        canRemoveNgStyle: visitor.skippedNgStyleCount === 0,
         canRemoveCommonModule: changed ? parse_html.canRemoveCommonModule(newTemplate) : false,
     };
 }
@@ -130,6 +138,39 @@ function getPropertyRemovalRange(property) {
     }
     return { start: properties[propertyIndex - 1].getEnd(), end: property.getEnd() };
 }
+/**
+ * Whether `NgStyle` is referenced in a file anywhere other than in its import statement and in
+ * the `imports` array of one of the given components, e.g. by an `NgModule`.
+ */
+function isNgStyleReferencedOutsideOfComponents(sourceFile, components) {
+    const visit = (node) => {
+        if (ts.isImportDeclaration(node)) {
+            return false;
+        }
+        if (ts.isIdentifier(node) && node.text === ngStyleStr) {
+            return !isInComponentImportsArray(node, components);
+        }
+        return ts.forEachChild(node, visit) ?? false;
+    };
+    return visit(sourceFile);
+}
+/** Whether an identifier is an element of the `imports` array of one of the given components. */
+function isInComponentImportsArray(node, components) {
+    const array = node.parent;
+    const property = array?.parent;
+    const metadata = property?.parent;
+    const call = metadata?.parent;
+    const decorator = call?.parent;
+    return (ts.isArrayLiteralExpression(array) &&
+        ts.isPropertyAssignment(property) &&
+        property.initializer === array &&
+        ts.isIdentifier(property.name) &&
+        property.name.text === 'imports' &&
+        ts.isObjectLiteralExpression(metadata) &&
+        ts.isCallExpression(call) &&
+        ts.isDecorator(decorator) &&
+        components.includes(decorator.parent));
+}
 function calculateImportReplacements(info, sourceFiles, filesToRemoveCommonModule) {
     const importReplacements = {};
     const importManager = new migrations.ImportManager();
@@ -162,6 +203,8 @@ function replaceTemplate(template, replaceValue, start, end, offset) {
 class NgStyleCollector extends compiler.RecursiveVisitor {
     originalTemplate;
     replacements = [];
+    /** Number of `NgStyle` usages that were left as they are. */
+    skippedNgStyleCount = 0;
     isNgStyleImported = true; // Default to true (permissive)
     constructor(originalTemplate, componentNode, typeChecker) {
         super();
@@ -200,6 +243,9 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
                             end: attr.valueSpan.start.offset,
                             replacement: keyReplacement,
                         });
+                    }
+                    else {
+                        this.skippedNgStyleCount++;
                     }
                     continue;
                 }
@@ -242,7 +288,9 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
                     end: attr.sourceSpan.end.offset,
                     replacement: `style="${attr.value}"`,
                 });
+                continue;
             }
+            this.skippedNgStyleCount++;
         }
         return super.visitElement(element, config);
     }
@@ -347,9 +395,11 @@ class NgStyleMigration extends project_paths.TsurgeFunnelMigration {
         this.config = config;
     }
     processTemplate(template, node, file, info, typeChecker) {
-        const { migrated, changed, replacementCount, canRemoveCommonModule } = migrateNgStyleBindings(template.content, this.config, node, typeChecker);
+        const { migrated, changed, replacementCount, canRemoveNgStyle, canRemoveCommonModule } = migrateNgStyleBindings(template.content, this.config, node, typeChecker);
         if (!changed) {
-            return null;
+            // A template without any migrated binding may still contain `NgStyle` usages that could
+            // not be migrated, which must keep `NgStyle` imported.
+            return { replacements: [], replacementCount: 0, canRemoveNgStyle, canRemoveCommonModule };
         }
         const fileToMigrate = template.inline
             ? file
@@ -358,8 +408,29 @@ class NgStyleMigration extends project_paths.TsurgeFunnelMigration {
         return {
             replacements: [prepareTextReplacement(fileToMigrate, migrated, template.start, end)],
             replacementCount,
+            canRemoveNgStyle,
             canRemoveCommonModule,
         };
+    }
+    /** Migrates a single class declaration, if it is a component with a template. */
+    processClass(node, file, info, typeChecker) {
+        const templateVisitor = new ng_component_template.NgComponentTemplateVisitor(typeChecker);
+        templateVisitor.visitNode(node);
+        if (templateVisitor.resolvedTemplates.length === 0) {
+            return null;
+        }
+        const replacements = [];
+        let replacementCount = 0;
+        let canRemoveNgStyle = true;
+        let canRemoveCommonModule = true;
+        for (const template of templateVisitor.resolvedTemplates) {
+            const result = this.processTemplate(template, node, file, info, typeChecker);
+            replacements.push(...result.replacements);
+            replacementCount += result.replacementCount;
+            canRemoveNgStyle = canRemoveNgStyle && result.canRemoveNgStyle;
+            canRemoveCommonModule = canRemoveCommonModule && result.canRemoveCommonModule;
+        }
+        return { node, replacements, replacementCount, canRemoveNgStyle, canRemoveCommonModule };
     }
     async analyze(info) {
         const { sourceFiles, program } = info;
@@ -368,46 +439,51 @@ class NgStyleMigration extends project_paths.TsurgeFunnelMigration {
         const filesWithNgStyleDeclarations = new Set();
         const filesToRemoveCommonModule = new Set();
         for (const sf of sourceFiles) {
+            const file = project_paths.projectFile(sf, info);
+            const classResults = [];
             ts.forEachChild(sf, (node) => {
                 if (!ts.isClassDeclaration(node)) {
                     return;
                 }
-                const file = project_paths.projectFile(sf, info);
                 if (this.config.shouldMigrate && !this.config.shouldMigrate(file)) {
                     return;
                 }
-                const templateVisitor = new ng_component_template.NgComponentTemplateVisitor(typeChecker);
-                templateVisitor.visitNode(node);
-                const replacementsForStyle = [];
-                let replacementCountForStyle = 0;
-                let canRemoveCommonModuleForFile = true;
-                for (const template of templateVisitor.resolvedTemplates) {
-                    const result = this.processTemplate(template, node, file, info, typeChecker);
-                    if (result) {
-                        replacementsForStyle.push(...result.replacements);
-                        replacementCountForStyle += result.replacementCount;
-                        if (!result.canRemoveCommonModule) {
-                            canRemoveCommonModuleForFile = false;
-                        }
-                    }
-                }
-                if (replacementsForStyle.length > 0) {
-                    if (canRemoveCommonModuleForFile) {
-                        filesToRemoveCommonModule.add(file.id);
-                    }
-                    // Handle the `@Component({ imports: [...] })` array.
-                    const importsRemoval = createNgStyleImportsArrayRemoval(node, file, typeChecker, canRemoveCommonModuleForFile);
-                    if (importsRemoval) {
-                        replacementsForStyle.push(importsRemoval);
-                    }
-                    ngStyleReplacements.push({
-                        file,
-                        replacementCount: replacementCountForStyle,
-                        replacements: replacementsForStyle,
-                    });
-                    filesWithNgStyleDeclarations.add(sf);
+                const result = this.processClass(node, file, info, typeChecker);
+                if (result !== null) {
+                    classResults.push(result);
                 }
             });
+            const hasMigratedBindings = classResults.some((result) => result.replacements.length > 0);
+            // The top-level `NgStyle` and `CommonModule` imports are shared by all the classes declared
+            // in the file, so they can only be removed if something was migrated and none of the classes
+            // still needs them.
+            const removeNgStyleImport = hasMigratedBindings &&
+                classResults.every((result) => result.canRemoveNgStyle) &&
+                !isNgStyleReferencedOutsideOfComponents(sf, classResults.map((result) => result.node));
+            for (const result of classResults) {
+                const replacements = [...result.replacements];
+                // Handle the `@Component({ imports: [...] })` array. A component that doesn't need `NgStyle`
+                // anymore drops it once its bindings were migrated, or when the file stops importing it.
+                if (result.canRemoveNgStyle && (replacements.length > 0 || removeNgStyleImport)) {
+                    const importsRemoval = createNgStyleImportsArrayRemoval(result.node, file, typeChecker, result.canRemoveCommonModule);
+                    if (importsRemoval) {
+                        replacements.push(importsRemoval);
+                    }
+                }
+                if (replacements.length > 0) {
+                    ngStyleReplacements.push({
+                        file,
+                        replacementCount: result.replacementCount,
+                        replacements,
+                    });
+                }
+            }
+            if (removeNgStyleImport) {
+                filesWithNgStyleDeclarations.add(sf);
+            }
+            if (hasMigratedBindings && classResults.every((result) => result.canRemoveCommonModule)) {
+                filesToRemoveCommonModule.add(file.id);
+            }
         }
         const importReplacements = calculateImportReplacements(info, filesWithNgStyleDeclarations, filesToRemoveCommonModule);
         return project_paths.confirmAsSerializable({

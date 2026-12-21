@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c3e2413
+ * @license Angular v22.3.4+sha-ade5c9c
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -22,11 +22,12 @@ const HTTP = '@angular/common/http';
 const provideHttpClient = 'provideHttpClient';
 const WITH_FETCH = 'withFetch';
 const WITH_XHR = 'withXhr';
+const WITH_REQUESTS_MADE_VIA_PARENT = 'withRequestsMadeViaParent';
 const HTTP_PACKAGE = '@angular/common/http';
 /**
  * Prior to v22, provideHttpClient() had a Xhr backend by default. In v22, the default was switched to a Fetch backend.
  * This migration adds the withXhr() option to any provideHttpClient() calls that do not already have either withFetch() or withXhr() specified,
- * to preserve the Xhr backend behavior.
+ * to preserve the Xhr backend behavior. Calls with withRequestsMadeViaParent() are skipped, since they use the backend of the parent injector.
  */
 class XhrBackendMigration extends project_paths.TsurgeFunnelMigration {
     config;
@@ -68,7 +69,14 @@ class XhrBackendMigration extends project_paths.TsurgeFunnelMigration {
                         ts.isIdentifier(arg.expression) &&
                         arg.expression.text === WITH_XHR);
                 });
-                if (!withFetchNode && !withXhrNode) {
+                // Requests are handed to the parent injector, so the backend is the one of the parent.
+                // Combining `withXhr()` with `withRequestsMadeViaParent()` throws a configuration error.
+                const withRequestsMadeViaParentNode = node.arguments.find((arg) => {
+                    return (ts.isCallExpression(arg) &&
+                        ts.isIdentifier(arg.expression) &&
+                        arg.expression.text === WITH_REQUESTS_MADE_VIA_PARENT);
+                });
+                if (!withFetchNode && !withXhrNode && !withRequestsMadeViaParentNode) {
                     replacements.push(new project_paths.Replacement(project_paths.projectFile(sourceFile, info), new project_paths.TextUpdate({
                         position: node.arguments.pos,
                         end: node.arguments.pos,
