@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-6c5cd0c
+ * @license Angular v22.4.0-next.2+sha-cf127ef
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -33,7 +33,8 @@ function migrateNgClassBindings(template, config, componentNode, typeChecker) {
             migrated: template,
             changed: false,
             replacementCount: 0,
-            canRemoveNgClass: true,
+            // A template that can't be parsed may still use `NgClass`.
+            canRemoveNgClass: parsed.tree !== undefined,
             canRemoveCommonModule: false,
         };
     }
@@ -61,7 +62,7 @@ function migrateNgClassBindings(template, config, componentNode, typeChecker) {
  * Creates a Replacement to remove `NgClass` from a component's `imports` array.
  * Uses ReflectionHost + PartialEvaluator for robust AST analysis.
  */
-function createNgClassImportsArrayRemoval(classNode, file, typeChecker, removeCommonModule) {
+function createNgClassImportsArrayRemoval(classNode, file, typeChecker, removeCommonModule, removedElements) {
     const reflector = new migrations.TypeScriptReflectionHost(typeChecker);
     const evaluator = new migrations.PartialEvaluator(reflector, typeChecker, null);
     // Use ReflectionHost to get decorators instead of manual AST traversal
@@ -94,14 +95,20 @@ function createNgClassImportsArrayRemoval(classNode, file, typeChecker, removeCo
         return null;
     }
     const importsArray = importsProperty.initializer;
-    const elementsToRemove = new Set([ngClassStr]);
+    const sourceFile = classNode.getSourceFile();
+    const elementsToRemove = new Set([getLocalImportName(sourceFile, ngClassStr)]);
     if (removeCommonModule) {
-        elementsToRemove.add(commonModuleImportsStr);
+        elementsToRemove.add(getLocalImportName(sourceFile, commonModuleImportsStr));
     }
     const originalElements = importsArray.elements;
     const filteredElements = originalElements.filter((el) => !ts.isIdentifier(el) || !elementsToRemove.has(el.text));
     if (filteredElements.length === originalElements.length) {
         return null; // No changes needed.
+    }
+    for (const element of originalElements) {
+        if (!filteredElements.includes(element)) {
+            removedElements.add(element);
+        }
     }
     // If the array becomes empty, remove the entire `imports` property.
     if (filteredElements.length === 0) {
@@ -142,6 +149,27 @@ function getPropertyRemovalRange(property) {
         return { start: property.getFullStart(), end: properties[1].getFullStart() };
     }
     return { start: properties[propertyIndex - 1].getEnd(), end: property.getEnd() };
+}
+/**
+ * Whether a symbol imported from `@angular/common` is still referenced in a file, other than by
+ * its import and by the given references, which are being removed.
+ */
+function isCommonSymbolReferenced(sourceFile, exportName, removedReferences) {
+    const localName = getLocalImportName(sourceFile, exportName);
+    const visit = (node) => {
+        if (ts.isImportDeclaration(node)) {
+            return false;
+        }
+        if (ts.isIdentifier(node) && node.text === localName) {
+            return !removedReferences.has(node);
+        }
+        return ts.forEachChild(node, visit) ?? false;
+    };
+    return visit(sourceFile);
+}
+/** Gets the name under which a symbol from `@angular/common` is imported, e.g. if it's aliased. */
+function getLocalImportName(sourceFile, exportName) {
+    return imports.getImportSpecifier(sourceFile, commonModuleStr, exportName)?.name.text ?? exportName;
 }
 function calculateImportReplacements(info, sourceFiles, filesToRemoveCommonModule) {
     const importReplacements = {};
@@ -523,7 +551,7 @@ class NgClassMigration extends project_paths.TsurgeFunnelMigration {
         };
     }
     /** Migrates a single class declaration, if it has a component template using `[ngClass]`. */
-    processClass(node, file, info, typeChecker) {
+    processClass(node, file, info, typeChecker, removedImportElements) {
         const templateVisitor = new ng_component_template.NgComponentTemplateVisitor(typeChecker);
         templateVisitor.visitNode(node);
         if (templateVisitor.resolvedTemplates.length === 0) {
@@ -543,7 +571,7 @@ class NgClassMigration extends project_paths.TsurgeFunnelMigration {
         // Handle the `@Component({ imports: [...] })` array.
         // Only remove NgClass from this class's own imports array if all of its [ngClass] bindings were migrated.
         if (canRemoveNgClass) {
-            const importsRemoval = createNgClassImportsArrayRemoval(node, file, typeChecker, canRemoveCommonModule);
+            const importsRemoval = createNgClassImportsArrayRemoval(node, file, typeChecker, canRemoveCommonModule, removedImportElements);
             if (importsRemoval) {
                 replacements.push(importsRemoval);
             }
@@ -559,6 +587,8 @@ class NgClassMigration extends project_paths.TsurgeFunnelMigration {
         for (const sf of sourceFiles) {
             const file = project_paths.projectFile(sf, info);
             const classResults = [];
+            // Elements of `imports` arrays that are removed by the migration.
+            const removedImportElements = new Set();
             ts.forEachChild(sf, (node) => {
                 if (!ts.isClassDeclaration(node)) {
                     return;
@@ -566,7 +596,7 @@ class NgClassMigration extends project_paths.TsurgeFunnelMigration {
                 if (this.config.shouldMigrate && !this.config.shouldMigrate(file)) {
                     return;
                 }
-                const result = this.processClass(node, file, info, typeChecker);
+                const result = this.processClass(node, file, info, typeChecker, removedImportElements);
                 if (result !== null) {
                     classResults.push(result);
                 }
@@ -581,11 +611,14 @@ class NgClassMigration extends project_paths.TsurgeFunnelMigration {
             }
             // A single source file may declare multiple classes/components. The top-level
             // `NgClass`/`CommonModule` import statements are shared across all of them, so they can
-            // only be removed once every class in the file no longer needs them.
-            if (classResults.every((result) => result.canRemoveNgClass)) {
+            // only be removed once every class in the file no longer needs them. Classes without a
+            // template, like an `NgModule` exporting `NgClass`, may still reference them as well.
+            if (classResults.every((result) => result.canRemoveNgClass) &&
+                !isCommonSymbolReferenced(sf, 'NgClass', removedImportElements)) {
                 filesWithNgClassDeclarations.add(sf);
             }
-            if (classResults.every((result) => result.canRemoveCommonModule)) {
+            if (classResults.every((result) => result.canRemoveCommonModule) &&
+                !isCommonSymbolReferenced(sf, 'CommonModule', removedImportElements)) {
                 filesToRemoveCommonModule.add(file.id);
             }
         }
