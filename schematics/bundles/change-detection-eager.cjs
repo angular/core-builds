@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-4968f8f
+ * @license Angular v22.3.4+sha-98c2590
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -37,7 +37,10 @@ class ChangeDetectionEagerMigration extends project_paths.TsurgeFunnelMigration 
             if (this.config.shouldMigrate && !this.config.shouldMigrate(file)) {
                 continue;
             }
-            ts.forEachChild(sf, (node) => {
+            // Components aren't necessarily declared at the top level of a file, e.g. test components are
+            // often declared inside of a \`describe\` block.
+            const visit = (node) => {
+                ts.forEachChild(node, visit);
                 if (!ts.isClassDeclaration(node)) {
                     return;
                 }
@@ -117,7 +120,8 @@ class ChangeDetectionEagerMigration extends project_paths.TsurgeFunnelMigration 
                     end: initializer.name.getEnd(),
                     toInsert: 'Eager',
                 })));
-            });
+            };
+            ts.forEachChild(sf, visit);
         }
         apply_import_manager.applyImportManagerChanges(importManager, replacements, sourceFiles, info);
         return project_paths.confirmAsSerializable({
