@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-813cd40
+ * @license Angular v22.4.0-next.2+sha-0d6f77b
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -14,6 +14,7 @@ var project_paths = require('./project_paths-CEexbl9C.cjs');
 var ng_component_template = require('./ng_component_template-DPAF1aEA.cjs');
 var compiler = require('@angular/compiler');
 var parse_html = require('./parse_html-C8eKA9px.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
 require('@angular-devkit/schematics');
@@ -170,7 +171,7 @@ function migrate(options) {
             tree,
             getMigration: (fs) => new SelfClosingTagsMigration({
                 shouldMigrate: (file) => {
-                    return (file.rootRelativePath.startsWith(fs.normalize(options.path)) &&
+                    return (paths.isInPath(file.rootRelativePath, fs.normalize(options.path)) &&
                         !/(^|\/)node_modules\//.test(file.rootRelativePath));
                 },
             }),

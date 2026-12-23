@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-813cd40
+ * @license Angular v22.4.0-next.2+sha-0d6f77b
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -10,6 +10,7 @@ var schematics = require('@angular-devkit/schematics');
 var fs = require('fs');
 var path = require('path');
 var change_tracker = require('./change_tracker-kXE3NE46.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 var project_tsconfig_paths = require('./project_tsconfig_paths-DaUdSee4.cjs');
 var ts = require('typescript');
 var migrations = require('@angular/compiler-cli/private/migrations');
@@ -363,7 +364,7 @@ function migrate(options) {
         const { buildPaths } = await project_tsconfig_paths.getProjectTsConfigPaths(tree);
         const basePath = process.cwd();
         // TS and Schematic use paths in POSIX format even on Windows. This is needed as otherwise
-        // string matching such as `sourceFile.fileName.startsWith(pathToMigrate)` might not work.
+        // string matching such as `isInPath(sourceFile.fileName, pathToMigrate)` might not work.
         const pathToMigrate = change_tracker.normalizePath(path.join(basePath, options.path));
         if (!buildPaths.length) {
             throw new schematics.SchematicsException('Could not find any tsconfig file. Cannot run the route lazy loading migration.');
@@ -402,7 +403,7 @@ function standaloneRoutesMigration(tree, tsconfigPath, basePath, pathToMigrate, 
     const program = change_tracker.createMigrationProgram(tree, tsconfigPath, basePath);
     const sourceFiles = program
         .getSourceFiles()
-        .filter((sourceFile) => sourceFile.fileName.startsWith(pathToMigrate) &&
+        .filter((sourceFile) => paths.isInPath(sourceFile.fileName, pathToMigrate) &&
         change_tracker.canMigrateFile(basePath, sourceFile, program));
     const migratedRoutes = [];
     const skippedRoutes = [];

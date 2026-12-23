@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-813cd40
+ * @license Angular v22.4.0-next.2+sha-0d6f77b
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -13,6 +13,7 @@ var compiler = require('@angular/compiler');
 var ts = require('typescript');
 var parse_html = require('./parse_html-C8eKA9px.cjs');
 var project_tsconfig_paths = require('./project_tsconfig_paths-DaUdSee4.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular/compiler-cli/private/migrations');
 require('@angular-devkit/core');
 
@@ -1874,7 +1875,7 @@ function migrate(options) {
             const program = change_tracker.createMigrationProgram(tree, tsconfigPath, basePath);
             const sourceFiles = program
                 .getSourceFiles()
-                .filter((sourceFile) => (pathToMigrate ? sourceFile.fileName.startsWith(pathToMigrate) : true) &&
+                .filter((sourceFile) => (pathToMigrate ? paths.isInPath(sourceFile.fileName, pathToMigrate) : true) &&
                 change_tracker.canMigrateFile(basePath, sourceFile, program));
             const migrateErrors = runControlFlowMigration(tree, sourceFiles, basePath, options);
             errors = [...errors, ...migrateErrors];
