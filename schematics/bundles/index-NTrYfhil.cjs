@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-995b7b7
+ * @license Angular v22.4.0-next.2+sha-655dbde
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -380,7 +380,7 @@ class TemplateExpressionReferenceVisitor extends compiler.RecursiveAstVisitor {
         super.visitPropertyRead(ast, context);
     }
     visitBinary(ast, context) {
-        if (ast.operation === '=') {
+        if (compiler.Binary.isAssignmentOperation(ast.operation)) {
             this.isInsideAssignment = true;
             this.visit(ast.left, [...context, ast]);
             this.isInsideAssignment = false;
@@ -830,25 +830,15 @@ function unwrapParent(node) {
 }
 
 /**
- * List of binary operators that indicate a write operation.
+ * Whether the given binary operator indicates a write operation,
+ * i.e. is an assignment operator (`=`, `+=`, `??=`, etc.).
  *
  * Useful for figuring out whether an expression assigns to
  * something or not.
  */
-const writeBinaryOperators = [
-    ts.SyntaxKind.EqualsToken,
-    ts.SyntaxKind.BarBarEqualsToken,
-    ts.SyntaxKind.BarEqualsToken,
-    ts.SyntaxKind.AmpersandEqualsToken,
-    ts.SyntaxKind.AmpersandAmpersandEqualsToken,
-    ts.SyntaxKind.SlashEqualsToken,
-    ts.SyntaxKind.MinusEqualsToken,
-    ts.SyntaxKind.PlusEqualsToken,
-    ts.SyntaxKind.CaretEqualsToken,
-    ts.SyntaxKind.PercentEqualsToken,
-    ts.SyntaxKind.AsteriskEqualsToken,
-    ts.SyntaxKind.ExclamationEqualsToken,
-];
+function isWriteBinaryOperator(kind) {
+    return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
+}
 
 /**
  * Checks whether given TypeScript reference refers to an Angular input, and captures
@@ -920,7 +910,7 @@ function identifyPotentialTypeScriptReference(node, programInfo, checker, knownF
     const accessParent = access.parent;
     const isWriteReference = ts.isBinaryExpression(accessParent) &&
         accessParent.left === access &&
-        writeBinaryOperators.includes(accessParent.operatorToken.kind);
+        isWriteBinaryOperator(accessParent.operatorToken.kind);
     // track accesses from source files to known fields.
     result.references.push({
         kind: exports.ReferenceKind.TsReference,

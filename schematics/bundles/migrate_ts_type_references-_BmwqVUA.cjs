@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-995b7b7
+ * @license Angular v22.4.0-next.2+sha-655dbde
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9,7 +9,7 @@
 var assert = require('assert');
 var ts = require('typescript');
 var migrations = require('@angular/compiler-cli/private/migrations');
-var index = require('./index-CYO6gI1M.cjs');
+var index = require('./index-NTrYfhil.cjs');
 var project_paths = require('./project_paths-CEexbl9C.cjs');
 var leading_space = require('./leading_space-BTPRV0wu.cjs');
 require('@angular/compiler-cli');

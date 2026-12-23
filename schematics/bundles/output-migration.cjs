@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-995b7b7
+ * @license Angular v22.4.0-next.2+sha-655dbde
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -13,7 +13,7 @@ require('node:path');
 var project_paths = require('./project_paths-CEexbl9C.cjs');
 var compiler = require('@angular/compiler');
 var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
-var index = require('./index-CYO6gI1M.cjs');
+var index = require('./index-NTrYfhil.cjs');
 var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
