@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-8510b26
+ * @license Angular v22.4.0-next.2+sha-313f128
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -227,6 +227,22 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
         if (!this.isNgStyleImported) {
             return;
         }
+        // Unlike `NgStyle`, which applies its styles on top of the element's other styles, a second
+        // `[style]` binding on the same element replaces the first one. Note that an interpolated
+        // `style` attribute (e.g. `style="color: {{color}}"`) is compiled into a `[style]` binding as
+        // well. Bindings that would end up next to one of those are therefore left as they are.
+        const hasStyleBinding = element.attrs.some((attr) => attr.name === '[style]' ||
+            attr.name === 'bind-style' ||
+            (attr.name === 'style' && attr.value.includes('{{')));
+        // Names of the style properties that already have a `[style.name]` binding on the element.
+        // Migrating a binding to one of those would produce two bindings to the same property.
+        const boundStyleNames = new Set();
+        for (const attr of element.attrs) {
+            const match = /^(?:\[style\.(.+)\]|bind-style\.(.+))$/.exec(attr.name);
+            if (match) {
+                boundStyleNames.add(getStylePropertyName(match[1] ?? match[2]));
+            }
+        }
         for (const attr of element.attrs) {
             if (attr.name !== '[ngStyle]' && attr.name !== 'ngStyle') {
                 continue;
@@ -235,7 +251,7 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
                 const expr = this.originalTemplate.slice(attr.valueSpan.start.offset, attr.valueSpan.end.offset);
                 const staticMatch = parseStaticObjectLiteral(expr);
                 if (staticMatch === null) {
-                    if (config.bestEffortMode && !isObjectLiteralSyntax(expr.trim())) {
+                    if (config.bestEffortMode && !isObjectLiteralSyntax(expr.trim()) && !hasStyleBinding) {
                         const keyReplacement = this.originalTemplate
                             .slice(attr.sourceSpan.start.offset, attr.valueSpan.start.offset)
                             .replace('[ngStyle]', '[style]');
@@ -251,6 +267,8 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
                     continue;
                 }
                 let replacement;
+                // Style properties that get their own `[style.name]` binding in the replacement.
+                let separatelyBoundStyleNames = [];
                 if (staticMatch.length === 0) {
                     replacement = '';
                 }
@@ -262,19 +280,29 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
                     }
                     else {
                         // Normal single condition: use [style.styleName]="condition"
-                        replacement = `[style.${key}]="${value}"`;
+                        replacement = buildAttribute(`[style.${key}]`, value);
+                        separatelyBoundStyleNames = [key];
                     }
                 }
                 else if (staticMatch.some(({ key }) => key.includes('.'))) {
                     // Unlike `NgStyle`, `[style]` doesn't support keys with a unit (e.g. `width.px`) and
                     // would drop those styles, so each style gets a binding of its own instead.
-                    replacement = staticMatch
-                        .filter(({ key }) => key !== '')
-                        .map(({ key, value }) => `[style.${key}]="${value}"`)
+                    const bindings = staticMatch.filter(({ key }) => key !== '');
+                    replacement = bindings
+                        .map(({ key, value }) => buildAttribute(`[style.${key}]`, value))
                         .join(' ');
+                    separatelyBoundStyleNames = bindings.map(({ key }) => key);
                 }
                 else {
-                    replacement = `[style]="${expr}"`;
+                    if (hasStyleBinding) {
+                        this.skippedNgStyleCount++;
+                        continue;
+                    }
+                    replacement = buildAttribute('[style]', expr);
+                }
+                if (separatelyBoundStyleNames.some((name) => boundStyleNames.has(getStylePropertyName(name)))) {
+                    this.skippedNgStyleCount++;
+                    continue;
                 }
                 this.replacements.push({
                     start: attr.sourceSpan.start.offset,
@@ -287,7 +315,7 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
                 this.replacements.push({
                     start: attr.sourceSpan.start.offset,
                     end: attr.sourceSpan.end.offset,
-                    replacement: `style="${attr.value}"`,
+                    replacement: buildAttribute('style', attr.value),
                 });
                 continue;
             }
@@ -295,6 +323,23 @@ class NgStyleCollector extends compiler.RecursiveVisitor {
         }
         return super.visitElement(element, config);
     }
+}
+/**
+ * Gets the name of the style property set by a `[style.name]` binding, i.e. the name without its
+ * unit suffix (e.g. `width` for `width.px`).
+ */
+function getStylePropertyName(bindingName) {
+    return bindingName.split('.')[0];
+}
+/**
+ * Builds an attribute for the migrated template. The value (taken from an attribute that was either
+ * double-quoted, and therefore never contains a double quote, or single-quoted, such as
+ * `[ngStyle]='{"width": w}'`, and therefore never contains a single quote) has to be wrapped in
+ * single quotes when it contains a double quote, or it would terminate the attribute early and
+ * produce invalid HTML.
+ */
+function buildAttribute(name, value) {
+    return value.includes('"') ? `${name}='${value}'` : `${name}="${value}"`;
 }
 function parseStaticObjectLiteral(expr) {
     const trimmedExpr = expr.trim();
@@ -370,7 +415,11 @@ function extractPropertyKey(name) {
 function extractPropertyValue(initializer) {
     // String literals: 'value' or "value"
     if (ts.isStringLiteral(initializer)) {
-        return `'${initializer.text}'`;
+        // Double-quoted strings are re-quoted with single quotes so that they fit into a double-quoted
+        // attribute. The text of a literal is unescaped (e.g. `'\'a\''` has the text `'a'`), so a
+        // literal with escapes or single quotes is kept as written instead.
+        const literal = initializer.getText();
+        return literal.startsWith('"') && !/[\\']/.test(literal) ? `'${initializer.text}'` : literal;
     }
     // Numeric literals: 42, 3.14
     if (ts.isNumericLiteral(initializer) || ts.isIdentifier(initializer)) {
