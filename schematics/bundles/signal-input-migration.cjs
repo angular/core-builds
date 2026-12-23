@@ -1,18 +1,18 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-04573c9
+ * @license Angular v22.4.0-next.2+sha-eaf2a92
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 'use strict';
 
-var migrate_ts_type_references = require('./migrate_ts_type_references-_BmwqVUA.cjs');
+var migrate_ts_type_references = require('./migrate_ts_type_references-BoXDu5XI.cjs');
 var ts = require('typescript');
 require('@angular/compiler-cli');
 var migrations = require('@angular/compiler-cli/private/migrations');
 require('node:path');
 var project_paths = require('./project_paths-CEexbl9C.cjs');
-var index = require('./index-NTrYfhil.cjs');
+var index = require('./index-C3WGcDqG.cjs');
 var assert = require('assert');
 var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
 var paths = require('./paths-DuB-zjSE.cjs');

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-04573c9
+ * @license Angular v22.4.0-next.2+sha-eaf2a92
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -13,7 +13,7 @@ require('node:path');
 var project_paths = require('./project_paths-CEexbl9C.cjs');
 var compiler = require('@angular/compiler');
 var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
-var index = require('./index-NTrYfhil.cjs');
+var index = require('./index-C3WGcDqG.cjs');
 var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
@@ -111,7 +111,8 @@ function checkNonTsReferenceAccessesField(ref, fieldName) {
     if (ref.from.read !== readFromPath) {
         return null;
     }
-    if (!(parentRead instanceof compiler.PropertyRead) || parentRead.name !== fieldName) {
+    if (!(parentRead instanceof compiler.PropertyRead || parentRead instanceof compiler.SafePropertyRead) ||
+        parentRead.name !== fieldName) {
         return null;
     }
     return parentRead;
@@ -137,16 +138,53 @@ function checkNonTsReferenceCallsField(ref, fieldName) {
     }
     return potentialRead;
 }
+/**
+ * Gets whether the given node calls `emit` or `next` with a value,
+ * e.g. `this.someChange.emit(value)`. Such calls require the migrated output
+ * of an untyped `EventEmitter` to keep accepting a value.
+ */
+function isPotentialEmitWithValue(node) {
+    return (ts.isCallExpression(node) &&
+        node.arguments.length > 0 &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        (node.expression.name.text === 'emit' || node.expression.name.text === 'next'));
+}
+/**
+ * Gets whether the given template or host binding reference calls `emit`
+ * or `next` with a value, e.g. `someChange.emit($event)`.
+ */
+function checkNonTsReferenceEmitsWithValue(ref) {
+    for (const fnName of ['emit', 'next']) {
+        const fnRead = checkNonTsReferenceAccessesField(ref, fnName);
+        if (fnRead !== null) {
+            const call = ref.from.readAstPath.at(-3);
+            return ((call instanceof compiler.Call || call instanceof compiler.SafeCall) &&
+                call.receiver === fnRead &&
+                call.args.length > 0);
+        }
+    }
+    return false;
+}
 
 const printer = ts.createPrinter();
-function calculateDeclarationReplacement(info, node, aliasParam) {
-    const sf = node.getSourceFile();
-    let payloadTypes;
+/**
+ * Gets the payload type arguments of an `EventEmitter` output declaration,
+ * either from its initializer or from its type annotation.
+ */
+function getPayloadTypes(node) {
     if (node.initializer && ts.isNewExpression(node.initializer) && node.initializer.typeArguments) {
-        payloadTypes = node.initializer.typeArguments;
+        return node.initializer.typeArguments;
     }
-    else if (node.type && ts.isTypeReferenceNode(node.type) && node.type.typeArguments) {
-        payloadTypes = ts.factory.createNodeArray(node.type.typeArguments);
+    if (node.type && ts.isTypeReferenceNode(node.type) && node.type.typeArguments) {
+        return ts.factory.createNodeArray(node.type.typeArguments);
+    }
+    return undefined;
+}
+function calculateDeclarationReplacement(info, node, aliasParam, fallbackPayloadType) {
+    const sf = node.getSourceFile();
+    let payloadTypes = getPayloadTypes(node);
+    if (payloadTypes === undefined && fallbackPayloadType !== undefined) {
+        payloadTypes = ts.factory.createNodeArray([fallbackPayloadType]);
     }
     const outputCall = ts.factory.createCallExpression(ts.factory.createIdentifier('output'), payloadTypes, aliasParam !== undefined
         ? [
@@ -164,7 +202,7 @@ function calculateDeclarationReplacement(info, node, aliasParam) {
     ]), node.name, undefined, undefined, outputCall);
     return prepareTextReplacementForNode(info, node, printer.printNode(ts.EmitHint.Unspecified, updatedOutputDeclaration, sf));
 }
-function calculateImportReplacements(info, sourceFiles) {
+function calculateImportReplacements(info, sourceFiles, migratedDeclarations, checker) {
     const importReplacements = {};
     for (const sf of sourceFiles) {
         const importManager = new migrations.ImportManager();
@@ -177,8 +215,12 @@ function calculateImportReplacements(info, sourceFiles) {
             exportSymbolName: 'output',
         });
         apply_import_manager.applyImportManagerChanges(importManager, addOnly, [sf], info);
-        importManager.removeImport(sf, 'Output', '@angular/core');
-        importManager.removeImport(sf, 'EventEmitter', '@angular/core');
+        const stillUsedSymbols = getRemovableCoreSymbolsStillUsed(sf, migratedDeclarations, checker);
+        for (const symbolName of REMOVABLE_CORE_SYMBOLS) {
+            if (!stillUsedSymbols.has(symbolName)) {
+                importManager.removeImport(sf, symbolName, '@angular/core');
+            }
+        }
         apply_import_manager.applyImportManagerChanges(importManager, addRemove, [sf], info);
         importReplacements[file.id] = {
             add: addOnly,
@@ -186,6 +228,71 @@ function calculateImportReplacements(info, sourceFiles) {
         };
     }
     return importReplacements;
+}
+/** `@angular/core` symbols whose import may become unused once outputs are migrated. */
+const REMOVABLE_CORE_SYMBOLS = ['Output', 'EventEmitter'];
+/**
+ * Gets which of the `REMOVABLE_CORE_SYMBOLS` are still referenced in the file
+ * once the given declarations are migrated. Only the payload types of the
+ * migrated declarations are kept by the migration, so their other parts
+ * (e.g. the `@Output` decorator or the `EventEmitter` initializer) are skipped.
+ */
+function getRemovableCoreSymbolsStillUsed(sf, migratedDeclarations, checker) {
+    const usedSymbols = new Set();
+    // Symbols imported from `@angular/core` to look for, keyed by their local name.
+    const watchedImports = new Map();
+    for (const statement of sf.statements) {
+        if (!ts.isImportDeclaration(statement) ||
+            !ts.isStringLiteral(statement.moduleSpecifier) ||
+            statement.moduleSpecifier.text !== '@angular/core') {
+            continue;
+        }
+        const namedBindings = statement.importClause?.namedBindings;
+        if (namedBindings === undefined || !ts.isNamedImports(namedBindings)) {
+            continue;
+        }
+        for (const element of namedBindings.elements) {
+            const exportName = (element.propertyName ?? element.name).text;
+            const symbol = checker.getSymbolAtLocation(element.name);
+            if (REMOVABLE_CORE_SYMBOLS.includes(exportName) && symbol !== undefined) {
+                watchedImports.set(element.name.text, { exportName, symbol });
+            }
+        }
+    }
+    const visit = (node) => {
+        if (watchedImports.size === 0 || ts.isImportDeclaration(node)) {
+            return;
+        }
+        if (ts.isPropertyDeclaration(node) && migratedDeclarations.has(node)) {
+            getPayloadTypes(node)?.forEach(visit);
+            return;
+        }
+        if (ts.isIdentifier(node)) {
+            const watchedImport = watchedImports.get(node.text);
+            if (watchedImport !== undefined && getLocalSymbol(node, checker) === watchedImport.symbol) {
+                usedSymbols.add(watchedImport.exportName);
+                watchedImports.delete(node.text);
+            }
+            return;
+        }
+        ts.forEachChild(node, visit);
+    };
+    ts.forEachChild(sf, visit);
+    return usedSymbols;
+}
+/**
+ * Gets the local symbol an identifier refers to, accounting for shorthand
+ * properties (`{EventEmitter}`) and export specifiers (`export {EventEmitter}`).
+ */
+function getLocalSymbol(node, checker) {
+    const parent = node.parent;
+    if (ts.isShorthandPropertyAssignment(parent) && parent.name === node) {
+        return checker.getShorthandAssignmentValueSymbol(parent);
+    }
+    if (ts.isExportSpecifier(parent) && (parent.propertyName ?? parent.name) === node) {
+        return checker.getExportSpecifierLocalTargetSymbol(parent);
+    }
+    return checker.getSymbolAtLocation(node);
 }
 function calculateNextFnReplacement(info, node) {
     return prepareTextReplacementForNode(info, node, 'emit');
@@ -250,8 +357,11 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
         const { sourceFiles, program } = info;
         const outputFieldReplacements = {};
         const problematicUsages = {};
+        const outputsEmittedWithValue = {};
+        const untypedOutputEmptyEmitTodos = {};
         let problematicDeclarationCount = 0;
         const filesWithOutputDeclarations = new Set();
+        const migratedOutputDeclarations = new Set();
         const checker = program.getTypeChecker();
         const reflector = new migrations.TypeScriptReflectionHost(checker);
         const dtsReader = new migrations.DtsMetadataReader(checker, reflector);
@@ -301,7 +411,17 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
                             const aliasOptionValue = aliasParam ? evaluator.evaluate(aliasParam) : undefined;
                             if (aliasOptionValue == undefined || typeof aliasOptionValue === 'string') {
                                 filesWithOutputDeclarations.add(node.getSourceFile());
-                                addOutputReplacement(outputFieldReplacements, outputDef.id, outputFile, calculateDeclarationReplacement(info, node, aliasOptionValue?.toString()));
+                                migratedOutputDeclarations.add(node);
+                                const alias = aliasOptionValue?.toString();
+                                if (getPayloadTypes(node) === undefined) {
+                                    getOrCreateOutputData(outputFieldReplacements, outputDef.id, outputFile).untypedDeclaration = {
+                                        withAnyType: calculateDeclarationReplacement(info, node, alias, ts.factory.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)),
+                                        withoutType: calculateDeclarationReplacement(info, node, alias),
+                                    };
+                                }
+                                else {
+                                    addOutputReplacement(outputFieldReplacements, outputDef.id, outputFile, calculateDeclarationReplacement(info, node, alias));
+                                }
                             }
                             else {
                                 problematicUsages[outputDef.id] = true;
@@ -337,7 +457,14 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
                     }
                 }
             }
-            addCommentForEmptyEmit(node, info, checker, reflector, dtsReader, outputFieldReplacements);
+            addCommentForEmptyEmit(node, info, checker, reflector, dtsReader, outputFieldReplacements, untypedOutputEmptyEmitTodos);
+            // detect `emit(value)` / `next(value)` calls
+            if (isPotentialEmitWithValue(node)) {
+                const propertyDeclaration = isTargetOutputDeclaration(node.expression.expression, checker, reflector, dtsReader);
+                if (propertyDeclaration !== null) {
+                    outputsEmittedWithValue[getUniqueIdForProperty(info, propertyDeclaration)] = true;
+                }
+            }
             // detect imports of test runners
             if (isTestRunnerImport(node)) {
                 isTestFile = true;
@@ -372,6 +499,10 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
             ts.forEachChild(sf, templateHostRefVisitor);
         }
         for (const ref of referenceResult.references) {
+            if ((ref.kind === index.ReferenceKind.InTemplate || ref.kind === index.ReferenceKind.InHostBinding) &&
+                checkNonTsReferenceEmitsWithValue(ref)) {
+                outputsEmittedWithValue[ref.target.key] = true;
+            }
             // detect .next usages that should be migrated to .emit in template and host binding expressions
             if (ref.kind === index.ReferenceKind.InTemplate) {
                 const callExpr = checkNonTsReferenceCallsField(ref, 'next');
@@ -391,24 +522,33 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
             }
         }
         // calculate import replacements but do so only for files that have output declarations
-        const importReplacements = calculateImportReplacements(info, filesWithOutputDeclarations);
+        const importReplacements = calculateImportReplacements(info, filesWithOutputDeclarations, migratedOutputDeclarations, checker);
         return project_paths.confirmAsSerializable({
             problematicDeclarationCount,
             outputFields: outputFieldReplacements,
             importReplacements,
             problematicUsages,
+            outputsEmittedWithValue,
+            untypedOutputEmptyEmitTodos,
         });
     }
     async combine(unitA, unitB) {
         const outputFields = {};
         const importReplacements = {};
         const problematicUsages = {};
+        const outputsEmittedWithValue = {};
+        const untypedOutputEmptyEmitTodos = {};
         let problematicDeclarationCount = 0;
         for (const unit of [unitA, unitB]) {
             for (const declIdStr of Object.keys(unit.outputFields)) {
                 const declId = declIdStr;
                 // THINK: detect clash? Should we have an utility to merge data based on unique IDs?
-                outputFields[declId] = unit.outputFields[declId];
+                const existing = outputFields[declId];
+                const incoming = unit.outputFields[declId];
+                outputFields[declId] =
+                    existing?.untypedDeclaration && !incoming.untypedDeclaration
+                        ? { ...incoming, untypedDeclaration: existing.untypedDeclaration }
+                        : incoming;
             }
             for (const fileIDStr of Object.keys(unit.importReplacements)) {
                 const fileID = fileIDStr;
@@ -421,12 +561,24 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
                 const declId = declIdStr;
                 problematicUsages[declId] = unit.problematicUsages[declId];
             }
+            for (const declIdStr of Object.keys(unit.outputsEmittedWithValue)) {
+                outputsEmittedWithValue[declIdStr] = true;
+            }
+            for (const declIdStr of Object.keys(unit.untypedOutputEmptyEmitTodos)) {
+                const declId = declIdStr;
+                untypedOutputEmptyEmitTodos[declId] = {
+                    ...untypedOutputEmptyEmitTodos[declId],
+                    ...unit.untypedOutputEmptyEmitTodos[declId],
+                };
+            }
         }
         return project_paths.confirmAsSerializable({
             problematicDeclarationCount,
             outputFields,
             importReplacements,
             problematicUsages,
+            outputsEmittedWithValue,
+            untypedOutputEmptyEmitTodos,
         });
     }
     async globalMeta(combinedData) {
@@ -435,6 +587,8 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
             outputFields: combinedData.outputFields,
             problematicDeclarationCount: combinedData.problematicDeclarationCount,
             problematicUsages: {},
+            outputsEmittedWithValue: combinedData.outputsEmittedWithValue,
+            untypedOutputEmptyEmitTodos: combinedData.untypedOutputEmptyEmitTodos,
         };
         for (const keyStr of Object.keys(combinedData.problematicUsages)) {
             const key = keyStr;
@@ -467,6 +621,15 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
             const outputField = globalData.outputFields[declId];
             if (!globalData.problematicUsages[declId]) {
                 replacements.push(...outputField.replacements);
+                if (outputField.untypedDeclaration !== undefined) {
+                    if (globalData.outputsEmittedWithValue[declId]) {
+                        replacements.push(outputField.untypedDeclaration.withAnyType);
+                        replacements.push(...Object.values(globalData.untypedOutputEmptyEmitTodos[declId] ?? {}));
+                    }
+                    else {
+                        replacements.push(outputField.untypedDeclaration.withoutType);
+                    }
+                }
                 migratedFiles.add(outputField.file.id);
             }
             else {
@@ -489,16 +652,12 @@ class OutputMigration extends project_paths.TsurgeFunnelMigration {
     }
 }
 function addOutputReplacement(outputFieldReplacements, outputId, file, ...replacements) {
-    let existingReplacements = outputFieldReplacements[outputId];
-    if (existingReplacements === undefined) {
-        outputFieldReplacements[outputId] = existingReplacements = {
-            file: file,
-            replacements: [],
-        };
-    }
-    existingReplacements.replacements.push(...replacements);
+    getOrCreateOutputData(outputFieldReplacements, outputId, file).replacements.push(...replacements);
 }
-function addCommentForEmptyEmit(node, info, checker, reflector, dtsReader, outputFieldReplacements) {
+function getOrCreateOutputData(outputFieldReplacements, outputId, file) {
+    return (outputFieldReplacements[outputId] ??= { file, replacements: [] });
+}
+function addCommentForEmptyEmit(node, info, checker, reflector, dtsReader, outputFieldReplacements, untypedOutputEmptyEmitTodos) {
     if (!isEmptyEmitCall(node))
         return;
     const propertyAccess = getPropertyAccess(node);
@@ -510,23 +669,36 @@ function addCommentForEmptyEmit(node, info, checker, reflector, dtsReader, outpu
     const propertyDeclaration = isTargetOutputDeclaration(propertyAccess, checker, reflector, dtsReader);
     if (!propertyDeclaration)
         return;
+    const id = getUniqueIdForProperty(info, propertyDeclaration);
+    const file = project_paths.projectFile(node.getSourceFile(), info);
+    // An untyped `EventEmitter` is migrated to `output<any>()` only if it is also emitted with
+    // a value, which is only known once all compilation units are analyzed.
+    if (isUntypedEventEmitter(propertyDeclaration)) {
+        const todo = createEmptyEmitTodo(node, file, 'any');
+        (untypedOutputEmptyEmitTodos[id] ??= {})[`${file.id}@${todo.update.data.position}`] = todo;
+        return;
+    }
     const eventEmitterType = getEventEmitterArgumentType(propertyDeclaration);
     if (!eventEmitterType || eventEmitterType === 'void')
         return;
-    const id = getUniqueIdForProperty(info, propertyDeclaration);
-    const file = project_paths.projectFile(node.getSourceFile(), info);
+    addOutputReplacement(outputFieldReplacements, id, file, createEmptyEmitTodo(node, file, eventEmitterType));
+}
+function createEmptyEmitTodo(node, file, argumentType) {
     const formatter = getFormatterText(node);
-    const todoReplacement = new project_paths.TextUpdate({
-        toInsert: `${formatter.indent}// TODO: The 'emit' function requires a mandatory ${eventEmitterType} argument\n`,
+    return new project_paths.Replacement(file, new project_paths.TextUpdate({
+        toInsert: `${formatter.indent}// TODO: The 'emit' function requires a mandatory ${argumentType} argument\n`,
         end: formatter.lineStartPos,
         position: formatter.lineStartPos,
-    });
-    addOutputReplacement(outputFieldReplacements, id, file, new project_paths.Replacement(file, todoReplacement));
+    }));
+}
+function isUntypedEventEmitter(propertyDeclaration) {
+    return (isOutputDeclarationEligibleForMigration(propertyDeclaration) &&
+        getPayloadTypes(propertyDeclaration) === undefined);
 }
 function isEmptyEmitCall(node) {
     return (ts.isCallExpression(node) &&
         ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'emit' &&
+        (node.expression.name.text === 'emit' || node.expression.name.text === 'next') &&
         node.arguments.length === 0);
 }
 function getPropertyAccess(node) {
