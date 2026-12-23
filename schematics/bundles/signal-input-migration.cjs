@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -15,6 +15,7 @@ var project_paths = require('./project_paths-CEexbl9C.cjs');
 var index = require('./index-CYO6gI1M.cjs');
 var assert = require('assert');
 var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
 require('./leading_space-BTPRV0wu.cjs');
@@ -1505,7 +1506,7 @@ function migrate(options) {
                 bestEffortMode: options.bestEffortMode,
                 insertTodosForSkippedFields: options.insertTodos,
                 shouldMigrateInput: (input) => {
-                    return (input.file.rootRelativePath.startsWith(fs.normalize(options.path)) &&
+                    return (paths.isInPath(input.file.rootRelativePath, fs.normalize(options.path)) &&
                         !/(^|\/)node_modules\//.test(input.file.rootRelativePath));
                 },
             }),
@@ -1521,8 +1522,8 @@ function migrate(options) {
                 const analysisPath = fs.resolve(options.analysisDir);
                 // Support restricting the analysis to subfolders for larger projects.
                 if (analysisPath !== '/') {
-                    info.sourceFiles = info.sourceFiles.filter((sf) => sf.fileName.startsWith(analysisPath));
-                    info.fullProgramSourceFiles = info.fullProgramSourceFiles.filter((sf) => sf.fileName.startsWith(analysisPath));
+                    info.sourceFiles = info.sourceFiles.filter((sf) => paths.isInPath(sf.fileName, analysisPath));
+                    info.fullProgramSourceFiles = info.fullProgramSourceFiles.filter((sf) => paths.isInPath(sf.fileName, analysisPath));
                 }
             },
             beforeUnitAnalysis: (tsconfigPath) => {

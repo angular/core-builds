@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -12,6 +12,7 @@ var fs = require('fs');
 var path = require('path');
 var ts = require('typescript');
 var change_tracker = require('./change_tracker-kXE3NE46.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 var project_tsconfig_paths = require('./project_tsconfig_paths-DaUdSee4.cjs');
 var ng_decorators = require('./ng_decorators-IVztR9rk.cjs');
 var nodes = require('./nodes-ZSQ7WZRB.cjs');
@@ -2180,7 +2181,7 @@ function migrate(options) {
         const basePath = process.cwd();
         const allPaths = [...buildPaths, ...testPaths];
         // TS and Schematic use paths in POSIX format even on Windows. This is needed as otherwise
-        // string matching such as `sourceFile.fileName.startsWith(pathToMigrate)` might not work.
+        // string matching such as `isInPath(sourceFile.fileName, pathToMigrate)` might not work.
         const pathToMigrate = change_tracker.normalizePath(path.join(basePath, options.path));
         let migratedFiles = 0;
         if (!allPaths.length) {
@@ -2217,7 +2218,7 @@ function standaloneMigration(tree, tsconfigPath, basePath, pathToMigrate, schema
     const sourceFiles = program
         .getTsProgram()
         .getSourceFiles()
-        .filter((sourceFile) => sourceFile.fileName.startsWith(pathToMigrate) &&
+        .filter((sourceFile) => paths.isInPath(sourceFile.fileName, pathToMigrate) &&
         change_tracker.canMigrateFile(basePath, sourceFile, program.getTsProgram()));
     if (sourceFiles.length === 0) {
         return 0;

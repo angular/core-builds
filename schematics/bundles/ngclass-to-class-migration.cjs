@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -16,6 +16,7 @@ var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
 var imports = require('./imports-CKV-ITqD.cjs');
 var parse_html = require('./parse_html-C8eKA9px.cjs');
 var ng_component_template = require('./ng_component_template-DPAF1aEA.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
 require('@angular-devkit/schematics');
@@ -229,6 +230,24 @@ class NgClassCollector extends compiler.RecursiveVisitor {
         if (!this.isNgClassImported) {
             return;
         }
+        // Unlike `NgClass`, which adds its classes on top of the element's other classes, a second
+        // `class` attribute or `[class]` binding on the same element replaces the first one. Bindings
+        // that would end up next to one of those are therefore left as they are. Note that an
+        // interpolated `class` attribute (e.g. `class="base {{extra}}"`) is compiled into a `[class]`
+        // binding as well.
+        const hasClassAttribute = element.attrs.some((attr) => attr.name === 'class');
+        const hasClassBinding = element.attrs.some((attr) => attr.name === '[class]' ||
+            attr.name === 'bind-class' ||
+            (attr.name === 'class' && attr.value.includes('{{')));
+        // Names of the classes that already have a `[class.name]` binding on the element. Migrating
+        // a binding to one of those names would produce two bindings to the same class.
+        const boundClassNames = new Set();
+        for (const attr of element.attrs) {
+            const match = /^(?:\[class\.(.+)\]|bind-class\.(.+))$/.exec(attr.name);
+            if (match) {
+                boundClassNames.add(match[1] ?? match[2]);
+            }
+        }
         for (const attr of element.attrs) {
             if (attr.name === '[ngClass]' && attr.valueSpan) {
                 const expr = this.originalTemplate.slice(attr.valueSpan.start.offset, attr.valueSpan.end.offset);
@@ -236,6 +255,10 @@ class NgClassCollector extends compiler.RecursiveVisitor {
                 // string or array literal can be handed to it unchanged.
                 const staticLiteral = tryParseStaticStringOrArrayLiteral(expr);
                 if (staticLiteral !== null) {
+                    if (hasClassBinding) {
+                        this.skippedNgClassCount++;
+                        continue;
+                    }
                     this.replacements.push({
                         start: attr.sourceSpan.start.offset,
                         end: attr.sourceSpan.end.offset,
@@ -250,6 +273,8 @@ class NgClassCollector extends compiler.RecursiveVisitor {
                 }
                 const { bindings: staticMatch, hasSpaceSeparatedKeys } = parseResult;
                 let replacement;
+                // Classes that get their own `[class.name]` binding in the replacement.
+                let separatelyBoundClassNames = [];
                 if (staticMatch.length === 0) {
                     replacement = '[class]=""';
                 }
@@ -262,6 +287,7 @@ class NgClassCollector extends compiler.RecursiveVisitor {
                     else {
                         // Normal single condition: use [class.className]="condition"
                         replacement = buildAttribute(`[class.${key}]`, value);
+                        separatelyBoundClassNames = [key];
                     }
                 }
                 else {
@@ -282,6 +308,7 @@ class NgClassCollector extends compiler.RecursiveVisitor {
                             replacement = staticMatch
                                 .map(({ key, value }) => buildAttribute(`[class.${key}]`, value))
                                 .join(' ');
+                            separatelyBoundClassNames = expandedKeys;
                         }
                         else {
                             // Cannot produce valid [class]="..." output — leave binding as-is.
@@ -294,6 +321,11 @@ class NgClassCollector extends compiler.RecursiveVisitor {
                         replacement = buildAttribute('[class]', expr);
                     }
                 }
+                if ((hasClassBinding && replacement.startsWith('[class]=')) ||
+                    separatelyBoundClassNames.some((name) => boundClassNames.has(name))) {
+                    this.skippedNgClassCount++;
+                    continue;
+                }
                 this.replacements.push({
                     start: attr.sourceSpan.start.offset,
                     end: attr.sourceSpan.end.offset,
@@ -302,6 +334,10 @@ class NgClassCollector extends compiler.RecursiveVisitor {
                 continue;
             }
             if (attr.name === 'ngClass' && attr.value) {
+                if (hasClassAttribute) {
+                    this.skippedNgClassCount++;
+                    continue;
+                }
                 this.replacements.push({
                     start: attr.sourceSpan.start.offset,
                     end: attr.sourceSpan.end.offset,
@@ -681,7 +717,7 @@ function migrate(options) {
             getMigration: (fs) => new NgClassMigration({
                 migrateSpaceSeparatedKey: options.migrateSpaceSeparatedKey,
                 shouldMigrate: (file) => {
-                    return (file.rootRelativePath.startsWith(fs.normalize(options.path)) &&
+                    return (paths.isInPath(file.rootRelativePath, fs.normalize(options.path)) &&
                         !/(^|\/)node_modules\//.test(file.rootRelativePath));
                 },
             }),

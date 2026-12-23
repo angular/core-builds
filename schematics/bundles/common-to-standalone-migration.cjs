@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -15,6 +15,7 @@ var ng_component_template = require('./ng_component_template-DPAF1aEA.cjs');
 var ng_decorators = require('./ng_decorators-IVztR9rk.cjs');
 var apply_import_manager = require('./apply_import_manager-utVE7ZGF.cjs');
 var imports = require('./imports-CKV-ITqD.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
 require('@angular-devkit/schematics');
@@ -352,7 +353,7 @@ function migrate(options) {
             tree,
             getMigration: (fs) => new CommonToStandaloneMigration({
                 shouldMigrate: (file) => {
-                    return (file.rootRelativePath.startsWith(fs.normalize(options.path)) &&
+                    return (paths.isInPath(file.rootRelativePath, fs.normalize(options.path)) &&
                         !/(^|\/)node_modules\//.test(file.rootRelativePath));
                 },
             }),

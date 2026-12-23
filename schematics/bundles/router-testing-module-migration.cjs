@@ -1,11 +1,12 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
 'use strict';
 
+var paths = require('./paths-DuB-zjSE.cjs');
 require('@angular-devkit/core');
 require('node:path/posix');
 var project_paths = require('./project_paths-CEexbl9C.cjs');
@@ -463,7 +464,7 @@ function migrate(options) {
             tree,
             getMigration: (fs) => new RouterTestingModuleMigration({
                 shouldMigrate: (file) => {
-                    return (file.rootRelativePath.startsWith(fs.normalize(options.path)) &&
+                    return (paths.isInPath(file.rootRelativePath, fs.normalize(options.path)) &&
                         !/(^|\/)node_modules\//.test(file.rootRelativePath) &&
                         /\.spec\.ts$/.test(file.rootRelativePath));
                 },

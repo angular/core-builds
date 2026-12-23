@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -24,6 +24,7 @@ require('assert');
 require('./index-CYO6gI1M.cjs');
 require('@angular/compiler');
 require('./leading_space-BTPRV0wu.cjs');
+require('./paths-DuB-zjSE.cjs');
 
 function migrate(options) {
     // The migrations are independent so we can run them in any order, but we sort them here

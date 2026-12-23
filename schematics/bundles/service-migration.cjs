@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.3.4+sha-c81d33d
+ * @license Angular v22.3.4+sha-ec84667
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9,6 +9,7 @@
 var schematics = require('@angular-devkit/schematics');
 var path = require('path');
 var change_tracker = require('./change_tracker-kXE3NE46.cjs');
+var paths = require('./paths-DuB-zjSE.cjs');
 var ts = require('typescript');
 var ng_decorators = require('./ng_decorators-IVztR9rk.cjs');
 var class_declaration = require('./class_declaration-BiS_wq9g.cjs');
@@ -135,7 +136,7 @@ function migrate(options) {
             const program = change_tracker.createMigrationProgram(tree, tsconfigPath, basePath);
             const sourceFiles = program
                 .getSourceFiles()
-                .filter((sourceFile) => (pathToMigrate ? sourceFile.fileName.startsWith(pathToMigrate) : true) &&
+                .filter((sourceFile) => (pathToMigrate ? paths.isInPath(sourceFile.fileName, pathToMigrate) : true) &&
                 change_tracker.canMigrateFile(basePath, sourceFile, program));
             sourceFilesCount += runServiceMigration(tree, program.getTypeChecker(), sourceFiles, basePath);
         }
