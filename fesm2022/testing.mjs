@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-219dac6
+ * @license Angular v22.4.0-next.2+sha-cc84d0d
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -695,8 +695,9 @@ class TestBedCompiler {
   }
   async resolvePendingComponentsWithAsyncMetadata() {
     if (this.componentsWithAsyncMetadata.size === 0) return;
+    const pendingComponents = Array.from(this.componentsWithAsyncMetadata);
     const promises = [];
-    for (const component of this.componentsWithAsyncMetadata) {
+    for (const component of pendingComponents) {
       const asyncMetadataFn = getAsyncClassMetadataFn(component);
       if (asyncMetadataFn) {
         promises.push(asyncMetadataFn());
@@ -705,7 +706,7 @@ class TestBedCompiler {
     this.componentsWithAsyncMetadata.clear();
     const resolvedDeps = await Promise.all(promises);
     const flatResolvedDeps = resolvedDeps.flat(2);
-    this.queueTypesFromModulesArray(flatResolvedDeps);
+    this.queueTypesFromModulesArray([...pendingComponents, ...flatResolvedDeps]);
     for (const component of flatResolvedDeps) {
       this.applyProviderOverridesInScope(component);
     }

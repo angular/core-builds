@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-219dac6
+ * @license Angular v22.4.0-next.2+sha-cc84d0d
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -3032,8 +3032,10 @@ class AfterRenderEffectSequence extends AfterRenderSequence {
     super.destroy();
     for (const node of this.nodes) {
       if (node) {
+        const cleanup = node.cleanup;
+        node.cleanup = null;
         try {
-          for (const fn of node.cleanup ?? EMPTY_CLEANUP_SET) {
+          for (const fn of cleanup ?? EMPTY_CLEANUP_SET) {
             fn();
           }
         } finally {
