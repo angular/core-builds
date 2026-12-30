@@ -1,6 +1,6 @@
 'use strict';
 /**
- * @license Angular v22.4.0-next.2+sha-addb86f
+ * @license Angular v22.4.0-next.2+sha-219dac6
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -1345,6 +1345,9 @@ function migrateNgFor(etm, tmpl, offset) {
 function migrateStandardNgFor(etm, tmpl, offset) {
     const aliasWithEqualRegexp = /=\s*(count|index|first|last|even|odd)/gm;
     const aliasWithAsRegexp = /(count|index|first|last|even|odd)\s+as/gm;
+    // The colon after the key is optional: `trackBy: trackFn` is the same as `trackBy trackFn`.
+    const trackByRegexp = /^trackBy(?:\s*:|\s)\s*/;
+    const templateRegexp = /^template(?:\s*:|\s)\s*/;
     const aliases = [];
     const lbString = etm.hasLineBreaks ? '\n' : '';
     const parts = getNgForParts(etm.attr.value);
@@ -1363,15 +1366,15 @@ function migrateStandardNgFor(etm, tmpl, offset) {
     let tmplPlaceholder = '';
     for (let i = 1; i < parts.length; i++) {
         const part = parts[i].trim();
-        if (part.startsWith('trackBy:')) {
+        if (trackByRegexp.test(part)) {
             // build trackby value
-            const trackByFn = part.replace('trackBy:', '').trim();
+            const trackByFn = part.replace(trackByRegexp, '');
             trackBy = `${trackByFn}($index, ${loopVar})`;
         }
         // template
-        if (part.startsWith('template:')) {
+        if (templateRegexp.test(part)) {
             // use an alternate placeholder here to avoid conflicts
-            tmplPlaceholder = getPlaceholder(part.split(':')[1].trim(), PlaceholderKind.Alternate);
+            tmplPlaceholder = getPlaceholder(part.replace(templateRegexp, ''), PlaceholderKind.Alternate);
         }
         // aliases
         // declared with `let myIndex = index`

@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-addb86f
+ * @license Angular v22.4.0-next.2+sha-219dac6
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -9668,6 +9668,7 @@ declare const VERSION: Version;
 type Client = ToolExecuteCallbackOptions;
 /**
  * The execute function of a WebMCP tool. Takes in arguments matching the associated
+ * `inputSchema` and returns a result which will be serialized and provided back
  * to the connected agent. This is typically just a raw `string`.
  *
  * @experimental 22.0
