@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-712a14a
+ * @license Angular v22.4.0-next.2+sha-92d5fab
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -8,7 +8,7 @@ import './_formatter-chunk.js';
 import './_event_dispatcher-chunk.js';
 import { InjectionToken, Type, ProviderToken, InjectOptions } from './core.js';
 import { DeferBlockState, DeferBlockBehavior } from './_debug_node-chunk.js';
-import { ɵDeferBlockDetails as DeferBlockDetails, ComponentRef, DebugElement, ElementRef, ChangeDetectorRef, NgZone, SchemaMetadata, PlatformRef, NgModule, Component, Directive, Pipe, Binding, ɵNavigation as Navigation, ɵNavigationHistoryEntry as NavigationHistoryEntry, ɵNavigationNavigateOptions as NavigationNavigateOptions, ɵNavigationResult as NavigationResult, ɵNavigationOptions as NavigationOptions, ɵNavigateEvent as NavigateEvent, ɵNavigationDestination as NavigationDestination, ɵNavigationCurrentEntryChangeEvent as NavigationCurrentEntryChangeEvent, ɵNavigationTransition as NavigationTransition, ɵNavigationUpdateCurrentEntryOptions as NavigationUpdateCurrentEntryOptions, ɵNavigationReloadOptions as NavigationReloadOptions } from './core.js';
+import { ɵDeferBlockDetails as DeferBlockDetails, ComponentRef, DebugElement, ElementRef, ChangeDetectorRef, NgZone, SchemaMetadata, PlatformRef, NgModule, Component, Directive, Pipe, Binding, ɵNavigation as Navigation, ɵNavigationHistoryEntry as NavigationHistoryEntry, ɵNavigationNavigateOptions as NavigationNavigateOptions, ɵNavigationResult as NavigationResult, ɵNavigationOptions as NavigationOptions, ɵNavigateEvent as NavigateEvent, ɵNavigationDestination as NavigationDestination, ɵNavigationTransition as NavigationTransition, ɵNavigationType as NavigationType, ɵNavigationCurrentEntryChangeEvent as NavigationCurrentEntryChangeEvent, ɵNavigationUpdateCurrentEntryOptions as NavigationUpdateCurrentEntryOptions, ɵNavigationReloadOptions as NavigationReloadOptions } from './core.js';
 import * as i0 from '@angular/core';
 import 'rxjs';
 import './_effect-chunk.js';
@@ -599,6 +599,34 @@ declare class MetadataOverrider {
 }
 
 /**
+ * Options for `FakeNavigation.navigateForTesting()`.
+ *
+ * These model parts of a `NavigateEvent` that `navigation.navigate()` can never produce, because a
+ * user agent supplies them when a navigation is initiated by something other than that method (a
+ * link click, a form submission, browser UI, ...). They are exposed on a separate method so that
+ * `FakeNavigation.navigate()` keeps the exact signature of the real `Navigation.navigate()`.
+ */
+interface FakeNavigateForTestingOptions extends NavigationNavigateOptions {
+    /**
+     * Value for `NavigateEvent.cancelable`. Always `true` for `navigation.navigate()`, but a user
+     * agent initiated navigation may be non-cancelable.
+     */
+    cancelable?: boolean;
+    /** Value for `NavigateEvent.sourceElement`, i.e. the element that initiated the navigation. */
+    sourceElement?: Element | null;
+}
+/**
+ * Options for the traversal methods: `traverseTo()`, `back()` and `forward()`.
+ *
+ * `hasUAVisualTransition` is a test-only extension. A real user agent sets it when it performed a
+ * visual transition for the traversal, which only happens for user agent driven traversals, so
+ * there is no way for a test to produce one otherwise.
+ */
+interface FakeNavigationTraverseOptions extends NavigationOptions {
+    /** Value for `NavigateEvent.hasUAVisualTransition` and `PopStateEvent.hasUAVisualTransition`. */
+    hasUAVisualTransition?: boolean;
+}
+/**
  * Fake implementation of user agent history and navigation behavior. This is a
  * high-fidelity implementation of browser behavior that attempts to emulate
  * things like traversal delay.
@@ -643,6 +671,17 @@ declare class FakeNavigation implements Navigation {
     /** Whether this fake is disposed. */
     private disposed;
     /**
+     * Incremented on every `dispose()` call so traversals queued before disposal are skipped even if
+     * the instance is reused afterwards.
+     */
+    private disposeGeneration;
+    /**
+     * Incremented whenever `propsectiveTraversalDestinations` is cleared (on `dispose()` or `push`)
+     * so already-queued traversals do not shift newly queued prospective destinations.
+     */
+    private prospectiveGeneration;
+    private readonly getEntryIndex;
+    /**
      * Equivalent to `navigation.currentEntry`.
      * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigation-currententry
      */
@@ -685,26 +724,35 @@ declare class FakeNavigation implements Navigation {
      * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigation-navigate
      */
     navigate(url: string, options?: NavigationNavigateOptions): FakeNavigationResult;
+    /**
+     * Test-only variant of `navigate()` which additionally accepts the parts of a `NavigateEvent`
+     * that only a user agent can supply. See `FakeNavigateForTestingOptions`.
+     */
+    navigateForTesting(url: string, options?: FakeNavigateForTestingOptions): FakeNavigationResult;
     /** Equivalent to `history.pushState()`. */
-    pushState(data: unknown, title: string, url?: string): void;
+    pushState(data: unknown, title: string, url?: string | null): void;
     /** Equivalent to `history.replaceState()`. */
-    replaceState(data: unknown, title: string, url?: string): void;
+    replaceState(data: unknown, title: string, url?: string | null): void;
+    /**
+     * Shared implementation of `history.pushState()` and `history.replaceState()`.
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#shared-history-push/replace-state-steps
+     */
     private pushOrReplaceState;
     /**
      * Equivalent to `navigation.traverseTo()`.
      * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigation-traverseto
      */
-    traverseTo(key: string, options?: NavigationOptions): FakeNavigationResult;
+    traverseTo(key: string, options?: FakeNavigationTraverseOptions): FakeNavigationResult;
     /**
      * Equivalent to `navigation.back()`.
      * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigation-back
      */
-    back(options?: NavigationOptions): FakeNavigationResult;
+    back(options?: FakeNavigationTraverseOptions): FakeNavigationResult;
     /**
      * Equivalent to `navigation.forward()`.
      * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigation-forward
      */
-    forward(options?: NavigationOptions): FakeNavigationResult;
+    forward(options?: FakeNavigationTraverseOptions): FakeNavigationResult;
     /**
      * Equivalent to `history.go()`.
      * Note that this method does not actually work precisely to how Chrome
@@ -729,7 +777,12 @@ declare class FakeNavigation implements Navigation {
     removeEventListener(type: string, callback: EventListenerOrEventListenerObject, options?: EventListenerOptions | boolean): void;
     /** Equivalent to `navigation.dispatchEvent()` */
     dispatchEvent(event: Event): boolean;
-    /** Cleans up resources. */
+    /**
+     * Cleans up resources.
+     *
+     * Any in-flight or queued navigation is aborted so that its `committed`/`finished` promises
+     * settle; otherwise awaiting them during teardown would hang forever.
+     */
     dispose(): void;
     /** Returns whether this fake is disposed. */
     isDisposed(): boolean;
@@ -794,39 +847,79 @@ interface FakeNavigationResult extends NavigationResult {
  * https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-navigationhistoryentry-interface
  */
 declare class FakeNavigationHistoryEntry implements NavigationHistoryEntry {
-    private eventTarget;
+    /**
+     * Creates the `EventTarget` backing this entry. A factory rather than an instance because
+     * `dispose()` swaps in a fresh target, which must be created the same way as the original to
+     * stay compatible with the `Event` implementation in use (see `FakeNavigation`'s constructor).
+     */
+    private readonly createEventTarget;
+    /** Looks up this entry's current index in the owning `FakeNavigation`'s entry list. */
+    private readonly getIndex;
     readonly url: string | null;
     readonly sameDocument: boolean;
     readonly id: string;
     readonly key: string;
-    readonly index: number;
     private state;
-    private readonly historyState;
+    /** Serialized (cloned) classic history API state stored on this session history entry. */
+    private readonly storedHistoryState;
+    /**
+     * The active deserialized `history.state` value for the current visit to this entry. Re-cloned
+     * from `storedHistoryState` on each traversal so mutations during one visit do not corrupt
+     * subsequent visits, while repeated reads during the same visit return the same object.
+     */
+    private currentHistoryState;
+    /**
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationhistoryentry-index
+     *
+     * Returns the entry's current index within `navigation.entries()`, or -1 if it is no longer in
+     * the list (e.g. after being replaced or truncated).
+     */
+    get index(): number;
     private _ondispose;
     /**
-     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationhistoryentry-ondispose
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#handler-navigationhistoryentry-ondispose
      */
     get ondispose(): ((this: NavigationHistoryEntry, ev: Event) => any) | null;
     set ondispose(handler: ((this: NavigationHistoryEntry, ev: Event) => any) | null);
-    constructor(eventTarget: EventTarget, url: string | null, { id, key, index, sameDocument, state, historyState, }: {
+    private eventTarget;
+    constructor(
+    /**
+     * Creates the `EventTarget` backing this entry. A factory rather than an instance because
+     * `dispose()` swaps in a fresh target, which must be created the same way as the original to
+     * stay compatible with the `Event` implementation in use (see `FakeNavigation`'s constructor).
+     */
+    createEventTarget: () => EventTarget, 
+    /** Looks up this entry's current index in the owning `FakeNavigation`'s entry list. */
+    getIndex: (entry: FakeNavigationHistoryEntry) => number, url: string | null, { id, key, sameDocument, state, historyState, }: {
         id: string;
         key: string;
-        index: number;
         sameDocument: boolean;
         historyState: unknown;
         state?: unknown;
     });
     /**
      * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationhistoryentry-getstate
+     *
+     * > Return StructuredDeserialize(this's session history entry's navigation API state).
+     *
+     * The deserialization happens per call, so each call returns a fresh object.
      */
     getState(): unknown;
+    /**
+     * The classic history API state, i.e. what `history.state` returns for this entry.
+     *
+     * Unlike `getState()`, repeated reads during the same visit return the same value, matching
+     * `history.state`'s stable identity. Traversing back to this entry re-clones from the stored
+     * serialized state via `restoreHistoryState()`.
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-history-state
+     */
     getHistoryState(): unknown;
     addEventListener(type: string, callback: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean): void;
     removeEventListener(type: string, callback: EventListenerOrEventListenerObject, options?: EventListenerOptions | boolean): void;
     dispatchEvent(event: Event): boolean;
     /**
      * internal
-     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationhistoryentry-ondispose
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#handler-navigationhistoryentry-ondispose
      */
     dispose(): void;
 }
@@ -840,9 +933,24 @@ interface FakeNavigateEvent extends NavigateEvent {
 interface InternalFakeNavigateEvent extends FakeNavigateEvent {
     readonly sameDocument: boolean;
     readonly result: InternalNavigationResult;
+    transition: InternalNavigationTransition | null;
     interceptionState: 'none' | 'intercepted' | 'committed' | 'scrolled' | 'finished';
     scrollBehavior: 'after-transition' | 'manual' | null;
     focusResetBehavior: 'after-transition' | 'manual' | null;
+    /**
+     * The spec's "dispatch flag", set only while the event is being dispatched. `intercept()` may
+     * only be called while it is set.
+     * https://dom.spec.whatwg.org/#dispatch-flag
+     */
+    dispatchFlag: boolean;
+    /**
+     * Tracks the abort half of the DOM event's "canceled flag": the spec sets that flag when the
+     * navigation is aborted while the event is being dispatched (e.g. by a nested navigation), but
+     * a native `Event`'s canceled flag can only be set through `preventDefault()`. The "shared
+     * checks" treat the event as canceled if either this or `defaultPrevented` is set.
+     * https://dom.spec.whatwg.org/#canceled-flag
+     */
+    canceledFlag: boolean;
     abortController: AbortController;
     abort(reason: Error): void;
 }
@@ -855,10 +963,18 @@ declare class FakeNavigationDestination implements NavigationDestination {
     readonly sameDocument: boolean;
     readonly key: string;
     readonly id: string;
-    readonly index: number;
+    private readonly _index;
+    private readonly entry;
     state?: unknown;
     private readonly historyState;
-    constructor({ url, sameDocument, historyState, state, key, id, index, }: {
+    /**
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationdestination-index
+     *
+     * Delegates to the target entry's live index for traversals (returning -1 if disposed), and -1
+     * for non-traverse navigations.
+     */
+    get index(): number;
+    constructor({ url, sameDocument, historyState, state, key, id, index, entry, }: {
         url: string;
         sameDocument: boolean;
         historyState: unknown;
@@ -866,9 +982,35 @@ declare class FakeNavigationDestination implements NavigationDestination {
         key?: string | null;
         id?: string | null;
         index?: number;
+        entry?: FakeNavigationHistoryEntry | null;
     });
+    /**
+     * https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationdestination-getstate
+     *
+     * > Return StructuredDeserialize(this's state).
+     */
     getState(): unknown;
+    /**
+     * The classic history API state for this destination. Cloned on read so listeners inspecting the
+     * destination before commit cannot corrupt the entry's stored history state.
+     */
     getHistoryState(): unknown;
+}
+/**
+ * Fake equivalent of `NavigationTransition`.
+ * https://html.spec.whatwg.org/multipage/nav-history-apis.html#navigationtransition
+ */
+declare class InternalNavigationTransition implements NavigationTransition {
+    readonly from: NavigationHistoryEntry;
+    readonly to: NavigationDestination;
+    readonly navigationType: NavigationType;
+    readonly finished: Promise<void>;
+    readonly committed: Promise<void>;
+    finishedResolve: () => void;
+    finishedReject: (reason: Error) => void;
+    committedResolve: () => void;
+    committedReject: (reason: Error) => void;
+    constructor(from: NavigationHistoryEntry, to: NavigationDestination, navigationType: NavigationType);
 }
 /**
  * Internal utility class for representing the result of a navigation.
@@ -885,6 +1027,7 @@ declare class InternalNavigationResult {
     readonly finished: Promise<FakeNavigationHistoryEntry>;
     get signal(): AbortSignal;
     private readonly abortController;
+    abort(reason?: unknown): void;
     constructor(navigation: FakeNavigation);
 }
 

@@ -1,5 +1,5 @@
 /**
- * @license Angular v22.4.0-next.2+sha-712a14a
+ * @license Angular v22.4.0-next.2+sha-92d5fab
  * (c) 2010-2026 Google LLC. https://angular.dev/
  * License: MIT
  */
@@ -1754,6 +1754,9 @@ class FakeNavigation {
   nextId = 0;
   nextKey = 0;
   disposed = false;
+  disposeGeneration = 0;
+  prospectiveGeneration = 0;
+  getEntryIndex = entry => this.entriesArr.indexOf(entry);
   get currentEntry() {
     return this.entriesArr[this.currentEntryIndex];
   }
@@ -1787,13 +1790,12 @@ class FakeNavigation {
       throw new Error('setInitialEntryForTesting can only be called before any navigation has occurred');
     }
     const currentInitialEntry = this.entriesArr[0];
-    this.entriesArr[0] = new FakeNavigationHistoryEntry(this.eventTarget, new URL(url).toString(), {
-      index: 0,
+    this.entriesArr[0] = new FakeNavigationHistoryEntry(this.createEventTarget, this.getEntryIndex, new URL(url).toString(), {
       key: currentInitialEntry?.key ?? String(this.nextKey++),
       id: currentInitialEntry?.id ?? String(this.nextId++),
       sameDocument: true,
-      historyState: options?.historyState,
-      state: options.state
+      historyState: cloneState(options?.historyState),
+      state: cloneState(options.state)
     });
   }
   canSetInitialEntryForTesting() {
@@ -1806,8 +1808,25 @@ class FakeNavigation {
     return this.entriesArr.slice();
   }
   navigate(url, options) {
+    return this.navigateForTesting(url, options);
+  }
+  navigateForTesting(url, options) {
+    let toUrl;
+    try {
+      toUrl = new URL(url, this.currentEntry.url);
+    } catch {
+      return earlyErrorResult(new DOMException(`Failed to parse URL '${url}'`, 'SyntaxError'));
+    }
+    if (toUrl.protocol === 'javascript:') {
+      return earlyErrorResult(new DOMException(`Cannot navigate to a 'javascript:' URL`, 'NotSupportedError'));
+    }
+    let state;
+    try {
+      state = cloneState(options?.state);
+    } catch (e) {
+      return earlyErrorResult(e);
+    }
     const fromUrl = new URL(this.currentEntry.url);
-    const toUrl = new URL(url, this.currentEntry.url);
     let navigationType;
     if (!options?.history || options.history === 'auto') {
       if (fromUrl.toString() === toUrl.toString()) {
@@ -1818,20 +1837,18 @@ class FakeNavigation {
     } else {
       navigationType = options.history;
     }
-    const hashChange = isHashChange(fromUrl, toUrl);
     const destination = new FakeNavigationDestination({
       url: toUrl.toString(),
-      state: options?.state,
-      sameDocument: hashChange,
+      state,
+      sameDocument: isHashChange(fromUrl, toUrl),
       historyState: null
     });
     return this.performNonTraverseNavigation(destination, {
       navigationType,
-      cancelable: true,
-      canIntercept: true,
+      cancelable: options?.cancelable ?? true,
       userInitiated: false,
-      hashChange,
-      info: options?.info
+      info: options?.info,
+      sourceElement: options?.sourceElement
     });
   }
   pushState(data, title, url) {
@@ -1841,25 +1858,36 @@ class FakeNavigation {
     this.pushOrReplaceState('replace', data, title, url);
   }
   pushOrReplaceState(navigationType, data, _title, url) {
+    const historyState = cloneState(data);
     const fromUrl = new URL(this.currentEntry.url);
-    const toUrl = url ? new URL(url, this.currentEntry.url) : fromUrl;
-    const hashChange = isHashChange(fromUrl, toUrl);
+    let toUrl = fromUrl;
+    if (url) {
+      try {
+        toUrl = new URL(url, fromUrl);
+      } catch {
+        throw new DOMException(`Failed to parse URL '${url}'`, 'SecurityError');
+      }
+      if (!canHaveUrlRewrittenTo(fromUrl, toUrl)) {
+        throw new DOMException(`Cannot rewrite the document URL from '${fromUrl.href}' to '${toUrl.href}'`, 'SecurityError');
+      }
+    }
     const destination = new FakeNavigationDestination({
       url: toUrl.toString(),
       sameDocument: true,
-      historyState: data,
+      historyState,
       state: undefined
     });
     this.performNonTraverseNavigation(destination, {
       navigationType,
       cancelable: true,
-      canIntercept: true,
       userInitiated: false,
-      hashChange
+      isClassicHistoryApi: true
     });
   }
   traverseTo(key, options) {
-    const fromUrl = new URL(this.currentEntry.url);
+    if (!this.currentEntry) {
+      return earlyErrorResult(new DOMException('Cannot traverse when currentEntry is null', 'InvalidStateError'));
+    }
     const entry = this.findEntry(key);
     if (!entry) {
       return earlyErrorResult(new DOMException('Invalid key', 'InvalidStateError'));
@@ -1877,22 +1905,33 @@ class FakeNavigation {
         finished: existingResult.finished
       };
     }
-    const hashChange = isHashChange(fromUrl, new URL(entry.url, this.currentEntry.url));
-    const destination = this.createDestinationFromEntry(entry);
     this.propsectiveTraversalDestinations.push(entry.index);
     const result = new InternalNavigationResult(this);
     this.traversalQueue.set(entry.key, result);
     this.runTraversal(() => {
       this.traversalQueue.delete(entry.key);
+      const targetEntry = this.findEntry(key);
+      if (!targetEntry) {
+        const error = new DOMException('Invalid key', 'InvalidStateError');
+        result.abort(error);
+        result.finishedReject(error);
+        return;
+      }
+      if (targetEntry === this.currentEntry) {
+        const error = new DOMException('Cannot traverse to the current entry', 'InvalidStateError');
+        result.abort(error);
+        result.finishedReject(error);
+        return;
+      }
+      const destination = this.createDestinationFromEntry(targetEntry);
       const intercepted = this.userAgentNavigate(destination, result, {
         navigationType: 'traverse',
         cancelable: true,
-        canIntercept: true,
         userInitiated: false,
-        hashChange,
-        info: options?.info
+        info: options?.info,
+        hasUAVisualTransition: options?.hasUAVisualTransition
       });
-      if (!intercepted) {
+      if (!intercepted && this.navigateEvent?.result === result) {
         this.userAgentTraverse(this.navigateEvent);
       }
     });
@@ -1902,14 +1941,14 @@ class FakeNavigation {
     };
   }
   back(options) {
-    if (this.currentEntryIndex === 0) {
+    if (!this.currentEntry || this.currentEntryIndex === 0) {
       return earlyErrorResult(new DOMException('Cannot go back', 'InvalidStateError'));
     }
     const entry = this.entriesArr[this.currentEntryIndex - 1];
     return this.traverseTo(entry.key, options);
   }
   forward(options) {
-    if (this.currentEntryIndex === this.entriesArr.length - 1) {
+    if (!this.currentEntry || this.currentEntryIndex === this.entriesArr.length - 1) {
       return earlyErrorResult(new DOMException('Cannot go forward', 'InvalidStateError'));
     }
     const entry = this.entriesArr[this.currentEntryIndex + 1];
@@ -1925,19 +1964,15 @@ class FakeNavigation {
       if (targetIndex >= this.entriesArr.length || targetIndex < 0) {
         return;
       }
-      const fromUrl = new URL(this.currentEntry.url);
       const entry = this.entriesArr[targetIndex];
-      const hashChange = isHashChange(fromUrl, new URL(entry.url, this.currentEntry.url));
       const destination = this.createDestinationFromEntry(entry);
       const result = new InternalNavigationResult(this);
       const intercepted = this.userAgentNavigate(destination, result, {
         navigationType: 'traverse',
         cancelable: true,
-        canIntercept: true,
-        userInitiated: false,
-        hashChange
+        userInitiated: false
       });
-      if (!intercepted) {
+      if (!intercepted && this.navigateEvent?.result === result) {
         this.userAgentTraverse(this.navigateEvent);
       }
     });
@@ -1946,17 +1981,18 @@ class FakeNavigation {
     return new FakeNavigationDestination({
       url: entry.url,
       state: entry.getState(),
-      historyState: entry.getHistoryState(),
+      historyState: cloneState(entry.getStoredHistoryState()),
       key: entry.key,
       id: entry.id,
       index: entry.index,
-      sameDocument: entry.sameDocument
+      sameDocument: entry.sameDocument,
+      entry
     });
   }
   performNonTraverseNavigation(destination, options) {
     const result = new InternalNavigationResult(this);
     const intercepted = this.userAgentNavigate(destination, result, options);
-    if (!intercepted) {
+    if (!intercepted && this.navigateEvent?.result === result) {
       this.updateNavigationEntriesForSameDocumentNavigation(this.navigateEvent);
     }
     return {
@@ -1965,17 +2001,25 @@ class FakeNavigation {
     };
   }
   runTraversal(traversal) {
+    const prospectiveGen = this.prospectiveGeneration;
     if (this.synchronousTraversals) {
       traversal();
-      this.propsectiveTraversalDestinations.shift();
+      if (this.prospectiveGeneration === prospectiveGen) {
+        this.propsectiveTraversalDestinations.shift();
+      }
       return;
     }
+    const generation = this.disposeGeneration;
     this.nextTraversal = this.nextTraversal.then(() => {
       return new Promise(resolve => {
         setTimeout(() => {
           resolve();
-          traversal();
-          this.propsectiveTraversalDestinations.shift();
+          if (this.disposeGeneration === generation) {
+            traversal();
+            if (this.prospectiveGeneration === prospectiveGen) {
+              this.propsectiveTraversalDestinations.shift();
+            }
+          }
         });
       });
     });
@@ -1990,8 +2034,27 @@ class FakeNavigation {
     return this.eventTarget.dispatchEvent(event);
   }
   dispose() {
+    while (this.navigateEvent) {
+      this.abortOngoingNavigation(this.navigateEvent, createDisposedAbortError());
+    }
+    this.navigateEvent = null;
+    for (const queuedResult of this.traversalQueue.values()) {
+      const reason = createDisposedAbortError();
+      queuedResult.abort(reason);
+      queuedResult.finishedReject(reason);
+    }
+    this.traversalQueue.clear();
+    this.propsectiveTraversalDestinations = [];
+    this.prospectiveGeneration++;
+    this._transition = null;
     this.eventTarget = this.createEventTarget();
+    this._onnavigate = null;
+    this._oncurrententrychange = null;
+    this._onnavigatesuccess = null;
+    this._onnavigateerror = null;
+    handlerSlots.get(this)?.clear();
     this.disposed = true;
+    this.disposeGeneration++;
   }
   isDisposed() {
     return this.disposed;
@@ -2008,15 +2071,19 @@ class FakeNavigation {
   }
   userAgentNavigate(destination, result, options) {
     this.canSetInitialEntry = false;
-    if (this.navigateEvent) {
+    while (this.navigateEvent) {
       this.abortOngoingNavigation(this.navigateEvent, new DOMException('Navigation superseded by a new navigation.', 'AbortError'));
     }
+    const fromUrl = new URL(this.currentEntry.url);
+    const destinationUrl = new URL(destination.url, fromUrl);
+    const canIntercept = canHaveUrlRewrittenTo(fromUrl, destinationUrl) && (destination.sameDocument || options.navigationType !== 'traverse');
+    const hashChange = !options.isClassicHistoryApi && destination.sameDocument && isHashChange(fromUrl, destinationUrl);
     const dispatchResultIsTrueIfNoInterception = dispatchNavigateEvent({
       navigationType: options.navigationType,
       cancelable: options.cancelable,
-      canIntercept: options.canIntercept,
+      canIntercept,
       userInitiated: options.userInitiated,
-      hashChange: options.hashChange,
+      hashChange,
       destination,
       info: options.info,
       hasUAVisualTransition: options.hasUAVisualTransition,
@@ -2026,27 +2093,32 @@ class FakeNavigation {
     });
     return !dispatchResultIsTrueIfNoInterception;
   }
-  urlAndHistoryUpdateSteps(navigateEvent) {
-    this.updateNavigationEntriesForSameDocumentNavigation(navigateEvent);
+  urlAndHistoryUpdateSteps(navigateEvent, onEntriesUpdated) {
+    this.updateNavigationEntriesForSameDocumentNavigation(navigateEvent, onEntriesUpdated);
   }
-  userAgentTraverse(navigateEvent) {
+  userAgentTraverse(navigateEvent, onEntriesUpdated) {
     const oldUrl = this.currentEntry.url;
-    this.updateNavigationEntriesForSameDocumentNavigation(navigateEvent);
+    this.updateNavigationEntriesForSameDocumentNavigation(navigateEvent, onEntriesUpdated);
     const popStateEvent = createPopStateEvent({
-      state: navigateEvent.destination.getHistoryState(),
+      state: this.currentEntry.getHistoryState(),
       hasUAVisualTransition: navigateEvent.hasUAVisualTransition
     });
     this._window.dispatchEvent(popStateEvent);
     if (navigateEvent.hashChange) {
-      const hashchangeEvent = createHashChangeEvent(oldUrl, this.currentEntry.url);
+      const hashchangeEvent = createHashChangeEvent({
+        oldURL: oldUrl,
+        newURL: this.currentEntry.url
+      });
       this._window.dispatchEvent(hashchangeEvent);
     }
   }
   updateNavigationEntriesForSameDocumentNavigation({
     destination,
     navigationType,
-    result
-  }) {
+    result,
+    interceptionState,
+    transition
+  }, onEntriesUpdated) {
     const oldCurrentNHE = this.currentEntry;
     const disposedNHEs = [];
     if (navigationType === 'traverse') {
@@ -2054,20 +2126,20 @@ class FakeNavigation {
       if (this.currentEntryIndex === -1) {
         throw new Error('unexpected current entry index');
       }
+      this.currentEntry.restoreHistoryState();
     } else if (navigationType === 'push') {
       this.currentEntryIndex++;
       this.propsectiveTraversalDestinations = [];
+      this.prospectiveGeneration++;
       disposedNHEs.push(...this.entriesArr.splice(this.currentEntryIndex));
     } else if (navigationType === 'replace') {
       disposedNHEs.push(oldCurrentNHE);
     }
     if (navigationType === 'push' || navigationType === 'replace') {
-      const index = this.currentEntryIndex;
       const key = navigationType === 'push' ? String(this.nextKey++) : oldCurrentNHE?.key ?? String(this.nextKey++);
-      const newNHE = new FakeNavigationHistoryEntry(this.eventTarget, destination.url, {
+      const newNHE = new FakeNavigationHistoryEntry(this.createEventTarget, this.getEntryIndex, destination.url, {
         id: String(this.nextId++),
         key,
-        index,
         sameDocument: true,
         state: destination.getState(),
         historyState: destination.getHistoryState()
@@ -2075,8 +2147,12 @@ class FakeNavigation {
       this.entriesArr[this.currentEntryIndex] = newNHE;
     } else if (navigationType === 'reload') {
       oldCurrentNHE.setState(destination.getState());
+      if (interceptionState === 'none') {
+        oldCurrentNHE.restoreHistoryState();
+      }
     }
     result.committedResolve(this.currentEntry);
+    transition?.committedResolve();
     const currentEntryChangeEvent = createFakeNavigationCurrentEntryChangeEvent({
       from: oldCurrentNHE,
       navigationType: navigationType
@@ -2085,6 +2161,7 @@ class FakeNavigation {
     for (const disposedNHE of disposedNHEs) {
       disposedNHE.dispose();
     }
+    onEntriesUpdated?.();
   }
   findEntry(key) {
     for (const entry of this.entriesArr) {
@@ -2097,28 +2174,28 @@ class FakeNavigation {
     return this._onnavigate;
   }
   set onnavigate(handler) {
-    this._onnavigate = setEventHandler(this, 'navigate', this._onnavigate, handler);
+    this._onnavigate = setEventHandler(this, 'navigate', handler);
   }
   _oncurrententrychange = null;
   get oncurrententrychange() {
     return this._oncurrententrychange;
   }
   set oncurrententrychange(handler) {
-    this._oncurrententrychange = setEventHandler(this, 'currententrychange', this._oncurrententrychange, handler);
+    this._oncurrententrychange = setEventHandler(this, 'currententrychange', handler);
   }
   _onnavigatesuccess = null;
   get onnavigatesuccess() {
     return this._onnavigatesuccess;
   }
   set onnavigatesuccess(handler) {
-    this._onnavigatesuccess = setEventHandler(this, 'navigatesuccess', this._onnavigatesuccess, handler);
+    this._onnavigatesuccess = setEventHandler(this, 'navigatesuccess', handler);
   }
   _onnavigateerror = null;
   get onnavigateerror() {
     return this._onnavigateerror;
   }
   set onnavigateerror(handler) {
-    this._onnavigateerror = setEventHandler(this, 'navigateerror', this._onnavigateerror, handler);
+    this._onnavigateerror = setEventHandler(this, 'navigateerror', handler);
   }
   _transition = null;
   set transition(t) {
@@ -2140,62 +2217,79 @@ class FakeNavigation {
     this.eventTarget.dispatchEvent(currentEntryChangeEvent);
   }
   reload(options) {
+    if (!this.currentEntry) {
+      return earlyErrorResult(new DOMException('Cannot reload when currentEntry is null', 'InvalidStateError'));
+    }
+    const rawState = options?.state;
+    const hasState = rawState !== undefined;
+    let serializedState;
+    if (hasState) {
+      try {
+        serializedState = cloneState(rawState);
+      } catch (e) {
+        return earlyErrorResult(e);
+      }
+    }
     const current = this.currentEntry;
     if (!current) {
       return earlyErrorResult(new DOMException('Cannot reload when currentEntry is null', 'InvalidStateError'));
     }
-    const state = options && 'state' in options ? options.state : current.getState();
+    const state = hasState ? serializedState : current.getState();
     const destination = new FakeNavigationDestination({
       url: current.url,
       state,
-      historyState: current.getHistoryState(),
+      historyState: cloneState(current.getStoredHistoryState()),
       key: '',
       id: '',
       index: -1,
-      sameDocument: current.sameDocument
+      sameDocument: false
     });
     return this.performNonTraverseNavigation(destination, {
       navigationType: 'reload',
       cancelable: true,
-      canIntercept: true,
       userInitiated: false,
-      hashChange: false,
       info: options?.info
     });
   }
 }
 class FakeNavigationHistoryEntry {
-  eventTarget;
+  createEventTarget;
+  getIndex;
   url;
   sameDocument;
   id;
   key;
-  index;
   state;
-  historyState;
+  storedHistoryState;
+  currentHistoryState;
+  get index() {
+    return this.getIndex(this);
+  }
   _ondispose = null;
   get ondispose() {
     return this._ondispose;
   }
   set ondispose(handler) {
-    this._ondispose = setEventHandler(this, 'dispose', this._ondispose, handler);
+    this._ondispose = setEventHandler(this, 'dispose', handler);
   }
-  constructor(eventTarget, url, {
+  eventTarget;
+  constructor(createEventTarget, getIndex, url, {
     id,
     key,
-    index,
     sameDocument,
     state,
     historyState
   }) {
-    this.eventTarget = eventTarget;
+    this.createEventTarget = createEventTarget;
+    this.getIndex = getIndex;
     this.url = url;
+    this.eventTarget = createEventTarget();
     this.id = id;
     this.key = key;
-    this.index = index;
     this.sameDocument = sameDocument;
     this.state = state;
-    this.historyState = historyState;
+    this.storedHistoryState = cloneState(historyState);
+    this.currentHistoryState = historyState;
   }
   getState() {
     return cloneState(this.state);
@@ -2204,7 +2298,13 @@ class FakeNavigationHistoryEntry {
     this.state = state;
   }
   getHistoryState() {
-    return cloneState(this.historyState);
+    return this.currentHistoryState;
+  }
+  getStoredHistoryState() {
+    return this.storedHistoryState;
+  }
+  restoreHistoryState() {
+    this.currentHistoryState = cloneState(this.storedHistoryState);
   }
   addEventListener(type, callback, options) {
     this.eventTarget.addEventListener(type, callback, options);
@@ -2218,7 +2318,8 @@ class FakeNavigationHistoryEntry {
   dispose() {
     const disposeEvent = new Event('dispose');
     this.dispatchEvent(disposeEvent);
-    this.eventTarget = null;
+    this.eventTarget = this.createEventTarget();
+    handlerSlots.get(this)?.clear();
   }
 }
 function dispatchNavigateEvent({
@@ -2242,14 +2343,14 @@ function dispatchNavigateEvent({
     bubbles: false,
     cancelable
   });
+  event.dispatchFlag = false;
+  event.canceledFlag = false;
   event.navigationType = navigationType;
   event.destination = destination;
   event.canIntercept = canIntercept;
   event.userInitiated = userInitiated;
   event.hashChange = hashChange;
-  if (hasUAVisualTransition) {
-    event.hasUAVisualTransition = true;
-  }
+  event.hasUAVisualTransition = hasUAVisualTransition ?? false;
   event.signal = eventAbortController.signal;
   event.abortController = eventAbortController;
   event.info = info;
@@ -2260,15 +2361,25 @@ function dispatchNavigateEvent({
   event.downloadRequest = null;
   event.formData = null;
   event.result = result;
+  event.transition = null;
   event.sameDocument = sameDocument;
   let precommitHandlers = [];
   let handlers = [];
+  let eventTransition = null;
+  let wasCanceled = false;
+  function performSharedChecks() {
+    if (event.canceledFlag || event.defaultPrevented) {
+      throw new DOMException('The navigation was canceled', 'InvalidStateError');
+    }
+  }
   event.intercept = function (options) {
+    performSharedChecks();
     if (!this.canIntercept) {
       throw new DOMException(`Cannot intercept when canIntercept is 'false'`, 'SecurityError');
     }
-    this.interceptionState = 'intercepted';
-    event.sameDocument = true;
+    if (!this.dispatchFlag) {
+      throw new DOMException(`Cannot intercept when the 'navigate' event is not being dispatched`, 'InvalidStateError');
+    }
     const precommitHandler = options?.precommitHandler;
     if (precommitHandler) {
       if (!this.cancelable) {
@@ -2276,46 +2387,60 @@ function dispatchNavigateEvent({
       }
       precommitHandlers.push(precommitHandler);
     }
-    if (event.interceptionState !== 'none' && event.interceptionState !== 'intercepted') {
-      throw new Error('Event interceptionState should be "none" or "intercepted"');
+    if (this.interceptionState !== 'none' && this.interceptionState !== 'intercepted') {
+      throw new DOMException('Event interceptionState should be "none" or "intercepted"', 'InvalidStateError');
     }
-    event.interceptionState = 'intercepted';
+    this.interceptionState = 'intercepted';
+    this.sameDocument = true;
     const handler = options?.handler;
     if (handler) {
       handlers.push(handler);
     }
-    event.focusResetBehavior = options?.focusReset ?? event.focusResetBehavior;
-    event.scrollBehavior = options?.scroll ?? event.scrollBehavior;
+    this.focusResetBehavior = options?.focusReset ?? this.focusResetBehavior;
+    this.scrollBehavior = options?.scroll ?? this.scrollBehavior;
   };
   event.scroll = function () {
-    if (event.interceptionState !== 'committed') {
+    performSharedChecks();
+    if (this.interceptionState !== 'committed') {
       throw new DOMException(`Failed to execute 'scroll' on 'NavigateEvent': scroll() must be ` + `called after commit() and interception options must specify manual scroll.`, 'InvalidStateError');
     }
-    processScrollBehavior(event);
+    processScrollBehavior(this);
   };
   function redirect(url, options = {}) {
-    if (event.interceptionState === 'none') {
-      throw new Error('cannot redirect when event is not intercepted');
-    }
+    performSharedChecks();
     if (event.interceptionState !== 'intercepted') {
       throw new DOMException(`cannot redirect when event is not in 'intercepted' state`, 'InvalidStateError');
     }
     if (event.navigationType !== 'push' && event.navigationType !== 'replace') {
-      throw new DOMException(`cannot redirect when navigationType is not 'push' or 'replace`, 'InvalidStateError');
+      throw new DOMException(`cannot redirect when navigationType is not 'push' or 'replace'`, 'InvalidStateError');
     }
-    const destinationUrl = new URL(url, navigation.currentEntry.url);
+    const currentUrl = new URL(navigation.currentEntry.url);
+    let destinationUrl;
+    try {
+      destinationUrl = new URL(url, currentUrl);
+    } catch {
+      throw new DOMException(`Failed to parse URL '${url}'`, 'SyntaxError');
+    }
+    if (!canHaveUrlRewrittenTo(currentUrl, destinationUrl)) {
+      throw new DOMException(`Cannot rewrite the document URL from '${currentUrl.href}' to '${destinationUrl.href}'`, 'SecurityError');
+    }
+    const rawState = options.state;
+    const hasState = rawState !== undefined;
+    const serializedState = hasState ? cloneState(rawState) : undefined;
+    const rawInfo = options.info;
     if (options.history === 'push' || options.history === 'replace') {
       event.navigationType = options.history;
     }
-    if (Object.hasOwn(options, 'state')) {
-      event.destination.state = options.state;
+    if (hasState) {
+      event.destination.state = serializedState;
     }
     event.destination.url = destinationUrl.href;
-    if (Object.hasOwn(options, 'info')) {
-      event.info = options.info;
+    if (rawInfo !== undefined) {
+      event.info = rawInfo;
     }
   }
   function addHandler(handler) {
+    performSharedChecks();
     if (event.interceptionState !== 'intercepted') {
       throw new DOMException(`cannot addHandler when event is not in 'intercepted' state`, 'InvalidStateError');
     }
@@ -2326,7 +2451,9 @@ function dispatchNavigateEvent({
       return;
     }
     if (event !== navigation.navigateEvent) {
-      throw new Error('Event is no longer the current navigation event');
+      result.abort(reason);
+      result.finishedReject(reason);
+      return;
     }
     if (event.interceptionState !== 'intercepted') {
       finishNavigationEvent(event, false);
@@ -2334,8 +2461,45 @@ function dispatchNavigateEvent({
     event.abort(reason);
   }
   function commit() {
-    if (result.signal.aborted) {
+    if (event.abortController.signal.aborted || result.signal.aborted) {
       return;
+    }
+    function runInterceptCommitHandlerSteps() {
+      const promisesList = [];
+      for (const handler of handlers) {
+        try {
+          const handlerResult = handler();
+          if (handlerResult) {
+            promisesList.push(handlerResult);
+          }
+        } catch (e) {
+          promisesList.push(Promise.reject(e));
+        }
+      }
+      promisesList.push(result.committed);
+      Promise.all(promisesList).then(() => {
+        if (event.abortController.signal.aborted || result.signal.aborted) {
+          return;
+        }
+        if (event !== navigation.navigateEvent) {
+          if (!result.signal.aborted && result.committedTo) {
+            result.finishedReject(new DOMException('Navigation superseded before handler completion', 'AbortError'));
+          }
+          return;
+        }
+        navigation.navigateEvent = null;
+        finishNavigationEvent(event, true);
+        result.finishedResolve();
+        const navigatesuccessEvent = new Event('navigatesuccess', {
+          bubbles: false,
+          cancelable: false
+        });
+        navigation.eventTarget.dispatchEvent(navigatesuccessEvent);
+        eventTransition?.finishedResolve();
+        if (navigation.transition === eventTransition) {
+          navigation.transition = null;
+        }
+      }, processNavigateEventHandlerFailure);
     }
     if (event.interceptionState !== 'none') {
       event.interceptionState = 'committed';
@@ -2343,118 +2507,117 @@ function dispatchNavigateEvent({
         case 'push':
         case 'replace':
           {
-            navigation.urlAndHistoryUpdateSteps(event);
+            navigation.urlAndHistoryUpdateSteps(event, runInterceptCommitHandlerSteps);
             break;
           }
         case 'reload':
           {
-            navigation.updateNavigationEntriesForSameDocumentNavigation(event);
+            navigation.updateNavigationEntriesForSameDocumentNavigation(event, runInterceptCommitHandlerSteps);
             break;
           }
         case 'traverse':
           {
-            navigation.userAgentTraverse(event);
+            navigation.userAgentTraverse(event, runInterceptCommitHandlerSteps);
             break;
           }
       }
+    } else {
+      runInterceptCommitHandlerSteps();
     }
-    navigation.transition?.committedResolve();
-    const promisesList = [];
-    for (const handler of handlers) {
-      try {
-        const handlerResult = handler();
-        if (handlerResult) {
-          promisesList.push(handlerResult);
-        }
-      } catch (e) {
-        promisesList.push(Promise.reject(e));
-      }
-    }
-    promisesList.push(result.committed);
-    Promise.all(promisesList).then(() => {
-      if (result.signal.aborted) {
-        return;
-      }
-      if (event !== navigation.navigateEvent) {
-        if (!result.signal.aborted && result.committedTo) {
-          result.finishedReject(new DOMException('Navigation superseded before handler completion', 'AbortError'));
-        }
-        return;
-      }
-      navigation.navigateEvent = null;
-      finishNavigationEvent(event, true);
-      result.finishedResolve();
-      const navigatesuccessEvent = new Event('navigatesuccess', {
-        bubbles: false,
-        cancelable: false
-      });
-      navigation.eventTarget.dispatchEvent(navigatesuccessEvent);
-      navigation.transition?.finishedResolve();
-      navigation.transition = null;
-    }).catch(processNavigateEventHandlerFailure);
   }
   event.abort = function (reason) {
+    if (this.dispatchFlag) {
+      if (this.cancelable) {
+        this.preventDefault();
+      }
+      this.canceledFlag = true;
+    }
+    if (navigation.navigateEvent === this) {
+      navigation.navigateEvent = null;
+    }
     this.abortController.abort(reason);
-    navigation.navigateEvent = null;
+    result.abort(reason);
     result.finishedReject(reason);
     const navigateerrorEvent = new Event('navigateerror', {
       bubbles: false,
-      cancelable
+      cancelable: false
     });
-    navigateerrorEvent.error = reason;
+    const mutableErrorEvent = navigateerrorEvent;
+    mutableErrorEvent.error = reason;
+    let message = '';
+    try {
+      message = reason instanceof Error ? reason.message : reason == null ? '' : String(reason);
+    } catch {
+      message = '';
+    }
+    mutableErrorEvent.message = message;
+    mutableErrorEvent.filename = '';
+    mutableErrorEvent.lineno = 0;
+    mutableErrorEvent.colno = 0;
     navigation.eventTarget.dispatchEvent(navigateerrorEvent);
-    const transition = navigation.transition;
-    transition?.committedReject(reason);
-    transition?.finishedReject(reason);
-    navigation.transition = null;
+    if (eventTransition) {
+      eventTransition.committedReject(reason);
+      eventTransition.finishedReject(reason);
+      if (navigation.transition === eventTransition) {
+        navigation.transition = null;
+      }
+    }
   };
   function dispatch() {
     navigation.navigateEvent = event;
-    const dispatchResult = navigation.eventTarget.dispatchEvent(event);
+    event.dispatchFlag = true;
+    let dispatchResult;
+    try {
+      dispatchResult = navigation.eventTarget.dispatchEvent(event);
+    } finally {
+      event.dispatchFlag = false;
+    }
+    if (event.canceledFlag || !dispatchResult && event.cancelable) {
+      wasCanceled = true;
+      if (!event.abortController.signal.aborted) {
+        event.abort(new DOMException('Navigation prevented by event.preventDefault()', 'AbortError'));
+      }
+      return;
+    }
     if (event.interceptionState === 'intercepted') {
       if (!navigation.currentEntry) {
         event.abort(new DOMException('Cannot create transition without a currentEntry for intercepted navigation.', 'InvalidStateError'));
         return;
       }
-      const transition = new InternalNavigationTransition(navigation.currentEntry, event.destination, navigationType);
-      navigation.transition = transition;
-      transition.finished.catch(() => {});
-      transition.committed.catch(() => {});
+      eventTransition = new InternalNavigationTransition(navigation.currentEntry, event.destination, navigationType);
+      event.transition = eventTransition;
+      navigation.transition = eventTransition;
+      eventTransition.finished.catch(() => {});
+      eventTransition.committed.catch(() => {});
     }
-    if (!dispatchResult && event.cancelable) {
-      if (!event.abortController.signal.aborted) {
-        event.abort(new DOMException('Navigation prevented by event.preventDefault()', 'AbortError'));
-      }
+    if (precommitHandlers.length === 0) {
+      commit();
     } else {
-      if (precommitHandlers.length === 0) {
-        commit();
-      } else {
-        const precommitController = {
-          redirect,
-          addHandler
-        };
-        const precommitPromisesList = [];
-        for (const handler of precommitHandlers) {
-          try {
-            const handlerResult = handler(precommitController);
-            if (handlerResult) {
-              if (typeof handlerResult.catch === 'function') {
-                handlerResult.catch(() => {});
-              }
-              precommitPromisesList.push(handlerResult);
+      const precommitController = {
+        redirect,
+        addHandler
+      };
+      const precommitPromisesList = [];
+      for (const handler of precommitHandlers) {
+        try {
+          const handlerResult = handler(precommitController);
+          if (handlerResult) {
+            if (typeof handlerResult.catch === 'function') {
+              handlerResult.catch(() => {});
             }
-          } catch (e) {
-            const rejected = Promise.reject(e);
-            rejected.catch(() => {});
-            precommitPromisesList.push(rejected);
+            precommitPromisesList.push(handlerResult);
           }
+        } catch (e) {
+          const rejected = Promise.reject(e);
+          rejected.catch(() => {});
+          precommitPromisesList.push(rejected);
         }
-        Promise.all(precommitPromisesList).then(() => commit()).catch(processNavigateEventHandlerFailure);
       }
+      Promise.all(precommitPromisesList).then(() => commit(), processNavigateEventHandlerFailure);
     }
   }
   dispatch();
-  return event.interceptionState === 'none';
+  return !wasCanceled && event.interceptionState === 'none';
 }
 function finishNavigationEvent(event, didFulfill) {
   if (event.interceptionState === 'finished') {
@@ -2520,12 +2683,13 @@ function createPopStateEvent({
     cancelable: false
   });
   event.state = state;
-  if (hasUAVisualTransition) {
-    event.hasUAVisualTransition = true;
-  }
+  event.hasUAVisualTransition = hasUAVisualTransition ?? false;
   return event;
 }
-function createHashChangeEvent(newURL, oldURL) {
+function createHashChangeEvent({
+  oldURL,
+  newURL
+}) {
   const event = new Event('hashchange', {
     bubbles: false,
     cancelable: false
@@ -2539,9 +2703,13 @@ class FakeNavigationDestination {
   sameDocument;
   key;
   id;
-  index;
+  _index;
+  entry;
   state;
   historyState;
+  get index() {
+    return this.entry ? this.entry.index : this._index;
+  }
   constructor({
     url,
     sameDocument,
@@ -2549,7 +2717,8 @@ class FakeNavigationDestination {
     state,
     key = null,
     id = null,
-    index = -1
+    index = -1,
+    entry = null
   }) {
     this.url = url;
     this.sameDocument = sameDocument;
@@ -2557,29 +2726,92 @@ class FakeNavigationDestination {
     this.historyState = historyState;
     this.key = key ?? '';
     this.id = id ?? '';
-    this.index = index;
+    this._index = index;
+    this.entry = entry;
   }
   getState() {
-    return this.state;
+    return cloneState(this.state);
   }
   getHistoryState() {
-    return this.historyState;
+    return cloneState(this.historyState);
   }
+}
+function stripFragment(href) {
+  const hashIdx = href.indexOf('#');
+  return hashIdx === -1 ? href : href.slice(0, hashIdx);
 }
 function isHashChange(from, to) {
-  return to.hash !== from.hash && to.hostname === from.hostname && to.pathname === from.pathname && to.search === from.search;
-}
-function setEventHandler(target, type, current, next) {
-  if (current) {
-    target.removeEventListener(type, current);
+  const fromHashIdx = from.href.indexOf('#');
+  const toHashIdx = to.href.indexOf('#');
+  const fromBase = fromHashIdx === -1 ? from.href : from.href.slice(0, fromHashIdx);
+  const toBase = toHashIdx === -1 ? to.href : to.href.slice(0, toHashIdx);
+  if (fromBase !== toBase) {
+    return false;
   }
+  const fromFragment = fromHashIdx === -1 ? null : from.href.slice(fromHashIdx + 1);
+  const toFragment = toHashIdx === -1 ? null : to.href.slice(toHashIdx + 1);
+  return fromFragment !== toFragment;
+}
+function canHaveUrlRewrittenTo(documentUrl, targetUrl) {
+  if (targetUrl.protocol !== documentUrl.protocol || targetUrl.username !== documentUrl.username || targetUrl.password !== documentUrl.password || targetUrl.host !== documentUrl.host) {
+    return false;
+  }
+  if (targetUrl.protocol === 'http:' || targetUrl.protocol === 'https:') {
+    return true;
+  }
+  if (targetUrl.protocol === 'file:') {
+    return targetUrl.pathname === documentUrl.pathname;
+  }
+  return stripFragment(targetUrl.href) === stripFragment(documentUrl.href);
+}
+const handlerSlots = new WeakMap();
+function setEventHandler(target, type, next, context = target) {
+  let targetSlots = handlerSlots.get(target);
+  if (!targetSlots) {
+    targetSlots = new Map();
+    handlerSlots.set(target, targetSlots);
+  }
+  const existingSlot = targetSlots.get(type);
   if (next) {
-    target.addEventListener(type, next);
+    if (existingSlot) {
+      existingSlot.current = next;
+    } else {
+      const slot = {
+        current: next,
+        listener(ev) {
+          const returnValue = slot.current.call(context, ev);
+          if (returnValue === false && ev.cancelable) {
+            ev.preventDefault();
+          }
+        }
+      };
+      targetSlots.set(type, slot);
+      target.addEventListener(type, slot.listener);
+    }
+  } else if (existingSlot) {
+    target.removeEventListener(type, existingSlot.listener);
+    targetSlots.delete(type);
   }
   return next;
 }
 function cloneState(state) {
-  return state !== undefined && state !== null ? JSON.parse(JSON.stringify(state)) : state;
+  if (state === undefined || state === null) {
+    return state;
+  }
+  if (typeof structuredClone !== 'function') {
+    try {
+      return JSON.parse(JSON.stringify(state));
+    } catch (e) {
+      throw asDataCloneError(e);
+    }
+  }
+  return structuredClone(state);
+}
+function asDataCloneError(e) {
+  return e instanceof DOMException ? e : new DOMException('The object could not be cloned.', 'DataCloneError');
+}
+function createDisposedAbortError() {
+  return new DOMException('Navigation aborted because the Navigation was disposed.', 'AbortError');
 }
 function earlyErrorResult(error) {
   const committed = Promise.reject(error);
@@ -2630,6 +2862,9 @@ class InternalNavigationResult {
     return this.abortController.signal;
   }
   abortController = new AbortController();
+  abort(reason) {
+    this.abortController.abort(reason);
+  }
   constructor(navigation) {
     this.navigation = navigation;
     this.committed = new Promise((resolve, reject) => {
